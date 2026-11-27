@@ -23,6 +23,7 @@ import * as P2 from './props2.js';
 import { canvas, BLOOD, drip, wallSplat, handprint } from './textures.js';
 import * as UI from './ui.js';
 import { vhsTape, tvSet } from './tape.js';
+import { model } from './assets.js';
 
 const SYMBOLS = [
   { name: 'CIRCLE', glyph: '●' },
@@ -1198,6 +1199,8 @@ export const PARTS = {
 };
 const JUNK = ['Invoices. A dead mouse.', 'Rags and a jar of screws.', 'Time sheets, every one signed in the same hand.', 'A photograph of the line, 1971. Everyone is smiling.', 'Empty.', 'Rubber gloves. Something has dried in the fingers.', 'Fuse wire, a torch with no batteries.', 'A lunch box. Still full.'];
 function toolChest(mats) {
+  const bought = model('metal_tool_chest', { w: 0.72 }, { uniform: true }); // a red steel tool chest (CC0)
+  if (bought) return bought;
   const g = new THREE.Group(), red = new THREE.MeshPhongMaterial({ color: 0x4a1612, shininess: 25, specular: 0x222222 });
   const body = P.mesh(new THREE.BoxGeometry(0.72, 1.0, 0.46), red); body.position.y = 0.5; g.add(body);
   for (let i = 0; i < 5; i++) { const d = P.mesh(new THREE.BoxGeometry(0.66, 0.012, 0.01), mats.darkMetal, false); d.position.set(0, 0.2 + i * 0.17, 0.235); g.add(d); const hd = P.mesh(new THREE.BoxGeometry(0.3, 0.025, 0.03), mats.darkMetal, false); hd.position.set(0, 0.26 + i * 0.17, 0.245); g.add(hd); }
@@ -1207,6 +1210,7 @@ function toolChest(mats) {
 function partMesh(id, mats) {
   const g = new THREE.Group(), red = new THREE.MeshPhongMaterial({ color: 0x8a1a10, shininess: 40 }), brass = new THREE.MeshPhongMaterial({ color: 0xb08a3a, shininess: 80, specular: 0x886622 });
   if (id === 'wheel') { const w = P.mesh(new THREE.TorusGeometry(0.17, 0.022, 6, 16), red); w.rotation.x = Math.PI / 2; g.add(w); for (let k = 0; k < 3; k++) { const sp = P.mesh(new THREE.BoxGeometry(0.34, 0.02, 0.02), mats.darkMetal, false); sp.rotation.y = (k * Math.PI) / 3; g.add(sp); } g.position.y = 0.03; }
+  else if (id === 'cutters' && model('bolt_cutters_01')) { const bc = model('bolt_cutters_01', { h: 0.66 }, { uniform: true, ground: false, cast: false }); bc.rotation.set(-Math.PI / 2, 0, Math.PI / 2); bc.position.y = 0.016; g.add(bc); } // (CC0 model, laid flat)
   else if (id === 'cutters') { for (const s of [-1, 1]) { const h = P.mesh(new THREE.BoxGeometry(0.62, 0.03, 0.03), red); h.position.set(0.1, 0.02, s * 0.05); h.rotation.y = s * 0.12; g.add(h); } const jaw = P.mesh(new THREE.BoxGeometry(0.14, 0.04, 0.09), mats.darkMetal); jaw.position.set(-0.26, 0.02, 0); g.add(jaw); }
   else { const ring = P.mesh(new THREE.TorusGeometry(0.03, 0.007, 5, 10), brass, false); ring.rotation.x = Math.PI / 2; ring.position.y = 0.01; g.add(ring); const bit = P.mesh(new THREE.BoxGeometry(0.09, 0.01, 0.018), brass, false); bit.position.set(0.07, 0.01, 0); g.add(bit); const tag = P.mesh(new THREE.BoxGeometry(0.07, 0.006, 0.045), id === 'skey' ? new THREE.MeshPhongMaterial({ color: 0x3a2014 }) : brass, false); tag.position.set(-0.06, 0.006, 0); g.add(tag); g.scale.setScalar(1.6); }
   return g;

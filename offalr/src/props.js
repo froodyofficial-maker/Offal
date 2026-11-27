@@ -7,6 +7,7 @@ import { bakeLocal } from './bake.js';
 import { FUSE, sculptedCarcass } from './sculpt.js';
 import { patchFlesh } from './flesh.js';
 import { derivePBR } from './pbr.js';
+import { model } from './assets.js';
 
 const cache = {};
 // geometry shared between floors; the level teardown leaves these alone
@@ -854,14 +855,18 @@ export function makeLamp(mats, kind) {
     g.position.y = WALL_H - 0.04;
     g.userData.bulb = t;
   } else {
-    const wire = mesh(cyl(0.006, 0.006, 0.6, 4), mats.black, false);
-    wire.position.y = -0.3;
-    const shade = mesh(geo('shade', () => new THREE.ConeGeometry(0.2, 0.15, 10, 1, true)), mats.darkMetal, false);
-    shade.position.y = -0.62;
-    shade.material.side = THREE.DoubleSide;
     const b = mesh(sph(0.05, 8), mats.lampOn, false);
     b.position.y = -0.7;
-    g.add(wire, shade, b);
+    const fit = model('hanging_industrial_lamp', { h: 0.76 }, { uniform: true, cast: false }); // a caged pendant on its chain (CC0)
+    if (fit) { fit.position.y = -0.76; b.scale.setScalar(0.8); b.position.y = -0.715; g.add(fit, b); }
+    else {
+      const wire = mesh(cyl(0.006, 0.006, 0.6, 4), mats.black, false);
+      wire.position.y = -0.3;
+      const shade = mesh(geo('shade', () => new THREE.ConeGeometry(0.2, 0.15, 10, 1, true)), mats.darkMetal, false);
+      shade.position.y = -0.62;
+      shade.material.side = THREE.DoubleSide;
+      g.add(wire, shade, b);
+    }
     g.position.y = WALL_H;
     g.userData.bulb = b;
   }

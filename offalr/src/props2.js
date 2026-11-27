@@ -1,6 +1,7 @@
 // Props for the floors that aren't the meatworks: the hospital wing (morgue), the offices, the drains and the
 // deep freeze. Built from boxes and cylinders like everything else; materials are made the first time they're needed.
 import * as THREE from 'three';
+import { model } from './assets.js';
 import { patchWet } from './wet.js';
 import { keepsakeModel } from './keepsakes3d.js';
 import { WALL_H } from './config.js';
@@ -85,8 +86,12 @@ export function ivStand(mats, rng) {
 }
 export function instrumentCart(mats, rng) {
   const m = M(mats), g = g0();
-  for (const y of [0.35, 0.85]) g.add(at(mesh(box(0.8, 0.025, 0.45), m.chrome), 0, y, 0));
-  for (const [x, z] of [[-0.38, -0.2], [0.38, -0.2], [-0.38, 0.2], [0.38, 0.2]]) { g.add(at(mesh(cyl(0.01, 0.01, 0.85, 5), m.chrome, false), x, 0.45, z)); g.add(at(mesh(sph(0.03, 6), m.black, false), x, 0.03, z)); }
+  const cart = model('tool_cart', { w: 0.86, h: 0.865, d: 0.5 }); // a steel shop cart (CC0)
+  if (cart) g.add(cart);
+  else {
+    for (const y of [0.35, 0.85]) g.add(at(mesh(box(0.8, 0.025, 0.45), m.chrome), 0, y, 0));
+    for (const [x, z] of [[-0.38, -0.2], [0.38, -0.2], [-0.38, 0.2], [0.38, 0.2]]) { g.add(at(mesh(cyl(0.01, 0.01, 0.85, 5), m.chrome, false), x, 0.45, z)); g.add(at(mesh(sph(0.03, 6), m.black, false), x, 0.03, z)); }
+  }
   // the tools: blades, a saw, clamps, a rib spreader, and the towel they were wiped on
   for (let i = 0; i < 6; i++) { const t = mesh(box(0.16 + rng() * 0.1, 0.008, 0.015), mats.steel, false); t.position.set(-0.3 + i * 0.1, 0.875, (rng() - 0.5) * 0.25); t.rotation.y = (rng() - 0.5) * 0.4; g.add(t); }
   const saw = g0(); saw.add(mesh(box(0.28, 0.06, 0.006), mats.steel, false)); const h = mesh(box(0.08, 0.05, 0.03), m.black, false); h.position.x = -0.18; saw.add(h); g.add(at(saw, 0.15, 0.9, 0.1, 0.3));
@@ -123,6 +128,8 @@ export function filingCabinet(mats, rng, beige = false) {
   return g;
 }
 export function wheelchair(mats, rng) {
+  const wc = model('wheelchair_01', { h: 1.0 }, { uniform: true });
+  if (wc) return wc;
   const m = M(mats), g = g0();
   g.add(at(mesh(box(0.45, 0.05, 0.42), m.chairFabric), 0, 0.5, 0));
   const back = mesh(box(0.45, 0.45, 0.04), m.chairFabric); back.rotation.x = -0.15; g.add(at(back, 0, 0.75, -0.22));
@@ -154,9 +161,13 @@ export function curtain(mats, rng, len = 1.9) {
 // a bed with somebody under the sheet (or on top of it)
 export function hospitalBed(mats, rng) {
   const m = M(mats), g = g0();
-  g.add(at(mesh(box(0.95, 0.12, 2.0), m.porcelain), 0, 0.55, 0));
-  for (const [x, z] of [[-0.42, -0.95], [0.42, -0.95], [-0.42, 0.95], [0.42, 0.95]]) g.add(at(mesh(cyl(0.02, 0.02, 0.55, 5), m.chrome, false), x, 0.27, z));
-  const head = mesh(box(0.95, 0.5, 0.04), m.chrome); g.add(at(head, 0, 0.85, -1.0));
+  const frame = model('old_bed_frame', { w: 0.98, d: 2.04 }); // an iron bed frame (CC0), the mattress on its springs
+  if (frame) { g.add(frame); g.add(at(mesh(box(0.86, 0.12, 1.9), m.porcelain), 0, 0.55, 0.01)); }
+  else {
+    g.add(at(mesh(box(0.95, 0.12, 2.0), m.porcelain), 0, 0.55, 0));
+    for (const [x, z] of [[-0.42, -0.95], [0.42, -0.95], [-0.42, 0.95], [0.42, 0.95]]) g.add(at(mesh(cyl(0.02, 0.02, 0.55, 5), m.chrome, false), x, 0.27, z));
+    const head = mesh(box(0.95, 0.5, 0.04), m.chrome); g.add(at(head, 0, 0.85, -1.0));
+  }
   // head on the pillow end, the whole of it on the mattress
   const body = trayBody(mats, rng);
   g.add(body);
@@ -181,6 +192,8 @@ export function specimenShelf(mats, rng) {
 
 // ---------- offices ----------
 export function officeChair(mats, rng) {
+  const ch = model('SchoolChair_01', { h: 0.9 }, { uniform: true });
+  if (ch) return ch;
   const m = M(mats), g = g0();
   g.add(at(mesh(box(0.46, 0.08, 0.46), m.chairFabric), 0, 0.48, 0));
   const back = mesh(box(0.44, 0.55, 0.06), m.chairFabric); back.rotation.x = -0.12; g.add(at(back, 0, 0.82, -0.22));
@@ -191,11 +204,15 @@ export function officeChair(mats, rng) {
 // a desk with a dead terminal on it; origin centre, facing +Z (the chair side)
 export function desk(mats, rng) {
   const m = M(mats), g = g0();
-  g.add(at(mesh(box(1.5, 0.05, 0.75), m.wood), 0, 0.74, 0));
-  g.add(at(mesh(box(1.46, 0.6, 0.03), m.wood), 0, 0.42, -0.35));
-  for (const sx of [-1, 1]) g.add(at(mesh(box(0.04, 0.72, 0.72), m.wood), sx * 0.72, 0.36, 0));
-  const ped = mesh(box(0.42, 0.68, 0.66), m.beigeMetal); g.add(at(ped, 0.48, 0.36, 0));
-  for (let i = 0; i < 3; i++) g.add(at(mesh(box(0.1, 0.015, 0.02), m.chrome, false), 0.48, 0.18 + i * 0.22, 0.34));
+  const steel = model('metal_office_desk', { w: 1.5, h: 0.765, d: 0.75 }); // a steel twin-pedestal desk (CC0)
+  if (steel) g.add(steel);
+  else {
+    g.add(at(mesh(box(1.5, 0.05, 0.75), m.wood), 0, 0.74, 0));
+    g.add(at(mesh(box(1.46, 0.6, 0.03), m.wood), 0, 0.42, -0.35));
+    for (const sx of [-1, 1]) g.add(at(mesh(box(0.04, 0.72, 0.72), m.wood), sx * 0.72, 0.36, 0));
+    const ped = mesh(box(0.42, 0.68, 0.66), m.beigeMetal); g.add(at(ped, 0.48, 0.36, 0));
+    for (let i = 0; i < 3; i++) g.add(at(mesh(box(0.1, 0.015, 0.02), m.chrome, false), 0.48, 0.18 + i * 0.22, 0.34));
+  }
   // the terminal
   const mon = g0();
   mon.add(mesh(box(0.42, 0.36, 0.38), m.plastic));
@@ -475,7 +492,16 @@ export function crateStack(mats, rng) {
   const m = M(mats), g = g0();
   g.add(at(mesh(box(1.2, 0.14, 1.0), m.wood), 0, 0.07, 0));
   const n = 1 + (rng() * 3 | 0);
-  for (let i = 0; i < n; i++) g.add(at(mesh(box(1.1, 0.5, 0.95), m.boxes), (rng() - 0.5) * 0.06, 0.39 + i * 0.5, (rng() - 0.5) * 0.06, (rng() - 0.5) * 0.1));
+  for (let i = 0; i < n; i++) {
+    const dx = (rng() - 0.5) * 0.06, dz = (rng() - 0.5) * 0.06, ry = (rng() - 0.5) * 0.1;
+    const layer = g0();
+    for (const [x, z] of [[-0.28, -0.24], [0.28, -0.24], [-0.28, 0.24], [0.28, 0.24]]) { // four cartons a layer (CC0 model)
+      const b = model('cardboard_box_01', { w: 0.47, h: 0.5, d: 0.55 }); // (turned: its long side along x)
+      if (b) layer.add(at(b, x, -0.25, z, (x > 0) !== (z > 0) ? Math.PI / 2 : -Math.PI / 2));
+    }
+    if (!layer.children.length) layer.add(mesh(box(1.1, 0.5, 0.95), m.boxes));
+    g.add(at(layer, dx, 0.39 + i * 0.5, dz, ry));
+  }
   return g;
 }
 

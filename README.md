@@ -4,7 +4,8 @@ A first-person horror game. Hollow Pines Meatworks, 1998: workers on the night s
 were hired to go down and find out why. Cut the brass tags out of the dead, feed them to the lift, go down a floor,
 and don't let the Foreman see you.
 
-Built with three.js. Everything — models, textures, sound, films — is made in code; there are no asset files.
+Built with three.js. Most models, textures, sound and films are made in code; some props and surface photos are free
+CC0 assets from [Poly Haven](https://polyhaven.com), credited in `offalr/assets/CREDITS.md`.
 
 ## Play
 

@@ -2,6 +2,7 @@
 // rust, and a lot of blood. The blood painters are also used by the HUD to splatter the screen.
 import * as THREE from 'three';
 import { makeRng } from './rng.js';
+import { paintPhoto } from './assets.js';
 import { derivePBR } from './pbr.js';
 import { patchWet } from './wet.js';
 import { patchFlesh } from './flesh.js';
@@ -371,10 +372,12 @@ function morgueWallCanvas(gore) {
 
 function floorCanvas(kind) {
   const S = 256, { c, g } = hq(S, S), rng = makeRng(707 + kind * 33);
-  g.fillStyle = '#3d3a35';
-  g.fillRect(0, 0, S, S);
-  blotches(g, S, S, 260, 4, 30, '20,18,15', 0.14, rng);
-  blotches(g, S, S, 160, 2, 16, '95,90,80', 0.08, rng);
+  if (!paintPhoto(g, 'concrete_floor_damaged_01', 0, 0, S, S, { light: 0.78 })) { // (CC0 photo; painted if it's missing)
+    g.fillStyle = '#3d3a35';
+    g.fillRect(0, 0, S, S);
+    blotches(g, S, S, 260, 4, 30, '20,18,15', 0.14, rng);
+    blotches(g, S, S, 160, 2, 16, '95,90,80', 0.08, rng);
+  }
   g.strokeStyle = 'rgba(15,12,10,.6)';
   for (let i = 0; i < 6; i++) {
     g.lineWidth = 0.6 + rng();
@@ -413,8 +416,10 @@ function floorCanvas(kind) {
 
 function ceilingCanvas() {
   const S = 256, { c, g } = hq(S, S), rng = makeRng(9);
-  g.fillStyle = '#26231f';
-  g.fillRect(0, 0, S, S);
+  if (!paintPhoto(g, 'rough_concrete', 0, 0, S, S, { tile: 128, light: 0.3, tint: 0.3, rgb: '150,120,90' })) {
+    g.fillStyle = '#26231f';
+    g.fillRect(0, 0, S, S);
+  }
   blotches(g, S, S, 140, 6, 50, '60,45,25', 0.12, rng);
   blotches(g, S, S, 80, 3, 20, '8,6,4', 0.3, rng);
   speckle(g, S, S, 18, rng);
@@ -514,8 +519,8 @@ function officeWallCanvas(gore) {
   g.fillStyle = '#9e9472';
   g.fillRect(0, 0, W, H);
   const dado = 250;
-  for (let x = 0; x < W; x += 32) { g.fillStyle = 'rgba(80,70,40,.18)'; g.fillRect(x, 0, 12, dado); g.fillStyle = 'rgba(255,250,220,.08)'; g.fillRect(x + 14, 0, 4, dado); } // the stripe
-  for (let y = 16; y < dado; y += 48) for (let x = 16; x < W; x += 32) { g.fillStyle = 'rgba(90,70,40,.2)'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 5, y); g.lineTo(x, y + 7); g.lineTo(x - 5, y); g.fill(); } // a little diamond motif
+  if (!paintPhoto(g, 'decrepit_wallpaper', 0, 0, W, dado, { light: 0.95 })) for (let x = 0; x < W; x += 32) { g.fillStyle = 'rgba(80,70,40,.18)'; g.fillRect(x, 0, 12, dado); g.fillStyle = 'rgba(255,250,220,.08)'; g.fillRect(x + 14, 0, 4, dado); } // the stripe
+  if (!paintPhoto(g, 'decrepit_wallpaper', 0, 0, 0, 0)) for (let y = 16; y < dado; y += 48) for (let x = 16; x < W; x += 32) { g.fillStyle = 'rgba(90,70,40,.2)'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 5, y); g.lineTo(x, y + 7); g.lineTo(x - 5, y); g.fill(); } // a little diamond motif
   const ny = g.createLinearGradient(0, 0, 0, dado); ny.addColorStop(0, 'rgba(110,80,30,.35)'); ny.addColorStop(1, 'rgba(110,80,30,0)');
   g.fillStyle = ny; g.fillRect(0, 0, W, dado); // nicotine from the ceiling down
   // the paper peeling in places
@@ -609,7 +614,8 @@ function smokeFloorCanvas(kind) {
 function officeFloorCanvas(kind) {
   const S = 256, { c, g } = hq(S, S), rng = makeRng(641 + kind * 3);
   const n = 4, ts = S / n;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+  const photo = paintPhoto(g, 'dirty_carpet', 0, 0, S, S, { tile: ts, light: 0.95, tint: 0.25, rgb: '150,160,180' }); // carpet tiles (CC0 photo)
+  if (!photo) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const v = rng() * 8 - 4;
     g.fillStyle = `rgb(${62 + v | 0},${68 + v | 0},${78 + v | 0})`;
     g.fillRect(x * ts, y * ts, ts, ts);
@@ -629,16 +635,18 @@ function officeFloorCanvas(kind) {
 // the drains: Victorian brick, black slime up to the high-water line, salt bleeding out of the joints
 function sewerWallCanvas(gore) {
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(711 + gore * 11);
-  g.fillStyle = '#2a1e18';
-  g.fillRect(0, 0, W, H);
-  const bw = 32, bh = 12;
-  for (let y = 0, row = 0; y < H; y += bh, row++)
-    for (let x = row % 2 ? -bw / 2 : 0; x < W; x += bw) {
-      const v = rng() * 30 - 15;
-      g.fillStyle = `rgb(${128 + v | 0},${72 + v * 0.6 | 0},${54 + v * 0.4 | 0})`;
-      g.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
-      if (rng() < 0.3) { g.fillStyle = `rgba(0,0,0,${rng() * 0.3})`; g.fillRect(x + 2, y + bh - 5, bw - 4, 3); }
-    }
+  if (!paintPhoto(g, 'dark_brick_wall', 0, 0, W, H, { tile: 128, light: 0.72, tint: 0.55, rgb: '120,105,95' })) { // (CC0 photo)
+    g.fillStyle = '#2a1e18';
+    g.fillRect(0, 0, W, H);
+    const bw = 32, bh = 12;
+    for (let y = 0, row = 0; y < H; y += bh, row++)
+      for (let x = row % 2 ? -bw / 2 : 0; x < W; x += bw) {
+        const v = rng() * 30 - 15;
+        g.fillStyle = `rgb(${128 + v | 0},${72 + v * 0.6 | 0},${54 + v * 0.4 | 0})`;
+        g.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+        if (rng() < 0.3) { g.fillStyle = `rgba(0,0,0,${rng() * 0.3})`; g.fillRect(x + 2, y + bh - 5, bw - 4, 3); }
+      }
+  }
   streaks(g, W, H, 40, '210,210,190', 0.25, rng, true); // efflorescence
   // the high-water line: everything below is black-green and wet
   const hw = H - 110;
@@ -654,14 +662,16 @@ function sewerWallCanvas(gore) {
 }
 function sewerFloorCanvas(kind) {
   const S = 256, { c, g } = hq(S, S), rng = makeRng(741 + kind * 5);
-  g.fillStyle = '#1a1712';
-  g.fillRect(0, 0, S, S);
-  // stone setts
-  const n = 8, ts = S / n;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const v = rng() * 20 - 10;
-    g.fillStyle = `rgb(${84 + v | 0},${78 + v | 0},${66 + v | 0})`;
-    g.beginPath(); g.ellipse(x * ts + ts / 2 + (y % 2 ? ts / 2 : 0) % S, y * ts + ts / 2, ts * 0.46, ts * 0.42, rng() * 0.3, 0, TAU); g.fill();
+  if (!paintPhoto(g, 'damaged_concrete_floor', 0, 0, S, S, { light: 0.6 })) { // (CC0 photo)
+    g.fillStyle = '#1a1712';
+    g.fillRect(0, 0, S, S);
+    // stone setts
+    const n = 8, ts = S / n;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const v = rng() * 20 - 10;
+      g.fillStyle = `rgb(${84 + v | 0},${78 + v | 0},${66 + v | 0})`;
+      g.beginPath(); g.ellipse(x * ts + ts / 2 + (y % 2 ? ts / 2 : 0) % S, y * ts + ts / 2, ts * 0.46, ts * 0.42, rng() * 0.3, 0, TAU); g.fill();
+    }
   }
   blotches(g, S, S, 60, 6, 30, '20,30,10', 0.5, rng); // muck
   for (let i = 0; i < 5; i++) { const gr = g.createRadialGradient(rng() * S, rng() * S, 2, rng() * S, rng() * S, 40); gr.addColorStop(0, 'rgba(10,14,8,.8)'); gr.addColorStop(1, 'rgba(10,14,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); } // puddles
@@ -750,9 +760,12 @@ function factoryWallCanvas(gore) {
 // kind 2 a grated drain with the floor running into it, kind 3 the walkway
 function factoryFloorCanvas(kind) {
   const S = 256, { c, g } = hq(S, S), rng = makeRng(931 + kind * 7);
-  g.fillStyle = '#5a4038'; g.fillRect(0, 0, S, S); // oxblood resin, mostly worn down to the concrete
-  blotches(g, S, S, 140, 4, 34, '40,24,18', 0.3, rng);
-  blotches(g, S, S, 110, 6, 44, '130,118,106', 0.3, rng); // worn through to the concrete
+  if (paintPhoto(g, 'dirty_tiles', 0, 0, S, S, { light: 0.85 })) blotches(g, S, S, 60, 6, 40, '120,110,100', 0.16, rng); // red quarry tile (CC0 photo), worn grey in places
+  else {
+    g.fillStyle = '#5a4038'; g.fillRect(0, 0, S, S); // oxblood resin, mostly worn down to the concrete
+    blotches(g, S, S, 140, 4, 34, '40,24,18', 0.3, rng);
+    blotches(g, S, S, 110, 6, 44, '130,118,106', 0.3, rng); // worn through to the concrete
+  }
   for (let i = 0; i < 30; i++) { g.strokeStyle = `rgba(20,8,4,${rng() * 0.4})`; g.lineWidth = 1; g.beginPath(); const x = rng() * S, y = rng() * S; g.moveTo(x, y); g.lineTo(x + (rng() - 0.5) * 60, y + (rng() - 0.5) * 60); g.stroke(); } // cracks
   if (kind === 3) { g.fillStyle = '#c8a21a'; g.fillRect(18, 0, 12, S); g.fillRect(S - 30, 0, 12, S); blotches(g, S, S, 40, 2, 8, '30,24,10', 0.6, rng); }
   if (kind === 2) {
@@ -817,9 +830,11 @@ function plant98UpperCanvas() { // the cladding all the way up to the roof
 }
 function plant98FloorCanvas(kind) { // sealed concrete: pale, a soft gloss, trowel swirls, tyre marks
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1996 + kind * 7);
-  g.fillStyle = '#8e908c'; g.fillRect(0, 0, S, S);
-  blotches(g, S, S, 120, 8, 46, '120,122,118', 0.22, rng);
-  blotches(g, S, S, 90, 6, 40, '96,98,94', 0.2, rng);
+  if (!paintPhoto(g, 'hangar_concrete_floor', 0, 0, S, S, { light: 1.35 })) { // (CC0 photo)
+    g.fillStyle = '#8e908c'; g.fillRect(0, 0, S, S);
+    blotches(g, S, S, 120, 8, 46, '120,122,118', 0.22, rng);
+    blotches(g, S, S, 90, 6, 40, '96,98,94', 0.2, rng);
+  }
   for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(160,162,158,${rng() * 0.12})`; g.lineWidth = 2 + rng() * 4; g.beginPath(); g.arc(rng() * S, rng() * S, 20 + rng() * 50, rng() * 6, rng() * 6 + 1.5); g.stroke(); } // trowel
   for (let i = 0; i < 4; i++) { g.strokeStyle = `rgba(40,40,38,${0.08 + rng() * 0.1})`; g.lineWidth = 7; g.beginPath(); const y = rng() * S; g.moveTo(0, y); g.bezierCurveTo(S * 0.3, y + (rng() - 0.5) * 60, S * 0.7, y + (rng() - 0.5) * 60, S, y + (rng() - 0.5) * 30); g.stroke(); } // forklift tyres
   g.fillStyle = 'rgba(60,62,58,.5)'; g.fillRect(0, 0, S, 2); // a saw-cut joint on one edge (a 2 m grid, the way they cut slabs)
@@ -899,8 +914,9 @@ function mgmtFloorCanvas(kind) { // herringbone parquet, oak blocks gone dark wi
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1221 + kind * 5);
   g.fillStyle = '#2a1a0e'; g.fillRect(0, 0, S, S);
   const L = 64, Wd = 16; // a block: 64 x 16, laid at 45 degrees, alternate rows the other way
+  const photo = paintPhoto(g, 'herringbone_parquet', 0, 0, S, S, { light: 0.55, tint: 0.35, rgb: '120,70,40' }); // (CC0 photo)
   g.save(); g.translate(S / 2, S / 2); g.rotate(Math.PI / 4);
-  for (let i = -16; i < 16; i++) for (let j = -16; j < 16; j++) {
+  if (!photo) for (let i = -16; i < 16; i++) for (let j = -16; j < 16; j++) {
     const along = (i + j) % 2 === 0;
     const x = i * Wd * 2 + (along ? 0 : Wd), y = j * Wd * 2 - (along ? 0 : Wd);
     const tone = 60 + rng() * 40;
@@ -938,9 +954,9 @@ function mgmtCeilCanvas() {
 function boilerWallCanvas(gore) {
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(1301 + gore * 11);
   const band = 220;
-  g.fillStyle = '#a8a494'; g.fillRect(0, 0, W, band);
-  g.fillStyle = '#23382a'; g.fillRect(0, band, W, H - band);
-  for (let y = 0, row = 0; y < H; y += 24, row++) { // the courses showing through
+  const photo = paintPhoto(g, 'painted_worn_brick', 0, 0, W, band, { light: 0.92 }) && paintPhoto(g, 'painted_worn_brick', 0, band, W, H - band, { light: 0.55, tint: 0.85, rgb: '40,90,55' }); // (CC0 photo)
+  if (!photo) { g.fillStyle = '#a8a494'; g.fillRect(0, 0, W, band); g.fillStyle = '#23382a'; g.fillRect(0, band, W, H - band); }
+  if (!photo) for (let y = 0, row = 0; y < H; y += 24, row++) { // the courses showing through
     const off = row % 2 ? 32 : 0;
     g.fillStyle = y < band ? 'rgba(80,76,64,.4)' : 'rgba(8,16,10,.5)'; g.fillRect(0, y, W, 2);
     for (let x = -off; x < W; x += 64) g.fillRect(x, y, 2, 24);
@@ -962,6 +978,7 @@ function boilerWallCanvas(gore) {
 function boilerFloorCanvas(kind) { // wet concrete, a drain in the fall of it, rust rings where things stood
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1321 + kind * 7);
   g.fillStyle = '#4a4a44'; g.fillRect(0, 0, S, S);
+  paintPhoto(g, 'concrete_floor_damaged_01', 0, 0, S, S, { light: 0.85 }); // (CC0 photo)
   blotches(g, S, S, 120, 8, 46, '30,32,28', 0.3, rng);
   blotches(g, S, S, 30, 10, 40, '90,60,30', 0.14, rng);
   for (let i = 0; i < 3; i++) { g.strokeStyle = `rgba(100,60,24,${0.2 + rng() * 0.2})`; g.lineWidth = 3; g.beginPath(); g.arc(rng() * S, rng() * S, 14 + rng() * 20, 0, TAU); g.stroke(); }

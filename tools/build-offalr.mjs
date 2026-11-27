@@ -11,7 +11,7 @@ const t0=Date.now();
 // --demo: the free demo (GameJolt): the hiring office and B1-B3 (see config.js DEMO) -> dist/offalr-demo.html
 const demo=process.argv.includes('--demo');
 
-const js=(await build({entryPoints:[join(root,'offalr/src/main.js')],bundle:true,minify:true,format:'iife',write:false,legalComments:'none',target:'es2020',
+const js=(await build({entryPoints:[join(root,'offalr/src/boot.js')],bundle:true,minify:true,format:'iife',write:false,legalComments:'none',target:'es2020',
  plugins:[{name:'three-vendor',setup(b){b.onResolve({filter:/^three$/},()=>({path:join(root,'offalr/src/three-r.js')}))}}]})).outputFiles[0].text;
 
 const icon='data:image/png;base64,'+(await rd('offalr/icon.png',null)).toString('base64');
@@ -20,7 +20,10 @@ const swap=(from,to)=>{if(!html.includes(from))throw new Error('build: offalr/in
 swap('<link rel="icon" href="icon.png" type="image/png">','<link rel="icon" href="'+icon+'" type="image/png">');
 swap('<link rel="stylesheet" href="offal.css">','<style>'+await rd('offalr/offal.css')+'</style>');
 html=html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/,'');
-swap('<script type="module" src="src/main.js"></script>',(demo?'<script>window.OFFAL_DEMO=true</script>':'')+'<script>'+js.replace(/<\/script/gi,'<\\/script')+'</script>');
+// the bought-in models and photo textures (offalr/assets, CC0: see CREDITS.md) go inline, so the file still runs from disk
+const {readdir}=await import('node:fs/promises');const assets={};
+for(const [dir,type] of [['models','model/gltf-binary'],['textures','image/jpeg']])for(const f of (await readdir(join(root,'offalr/assets',dir))).sort())assets[dir+'/'+f]='data:'+type+';base64,'+(await rd('offalr/assets/'+dir+'/'+f,null)).toString('base64');
+swap('<script type="module" src="src/boot.js"></script>',(demo?'<script>window.OFFAL_DEMO=true</script>':'')+'<script>window.OFFAL_ASSETS='+JSON.stringify(assets)+'</script><script>'+js.replace(/<\/script/gi,'<\\/script')+'</script>');
 
 await mkdir(join(root,'dist'),{recursive:true});
 const out=demo?'dist/offalr-demo.html':'dist/offalr.html';

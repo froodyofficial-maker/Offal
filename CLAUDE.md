@@ -1,8 +1,9 @@
 # OFFAL — notes for Claude (read all of this first)
 
 First-person horror game. Hollow Pines Meatworks, 1998: night-shift workers are going missing; you go down floor by
-floor, cut brass ID tags out of the dead, feed them to the lift, and avoid the Foreman. three.js r160, everything
-(models, textures, sound, films) made in code — no asset files. Owner: **dreadlineofficial**. Repo:
+floor, cut brass ID tags out of the dead, feed them to the lift, and avoid the Foreman. three.js r160. Most things
+(models, textures, sound, films) are made in code; a set of **CC0 Poly Haven models and photo textures** lives in
+`offalr/assets/` (credits in `offalr/assets/CREDITS.md`), loaded by `assets.js` before the game starts. Owner: **dreadlineofficial**. Repo:
 `dreadlineofficial/offal` (branch `main`). Planned for sale on Steam.
 
 ## How the owner works (follow this)
@@ -79,6 +80,18 @@ node tools/regress-offalr.mjs             # regression, needs the dev server; mu
 
 ## Current state (Nov 2026, v1.0.0)
 Done recently:
+- **Bought-in CC0 art** (owner: replace AI-made models with free non-AI ones, change some textures): `offalr/assets/`
+  holds 10 Poly Haven GLBs (512 px textures) + 10 photo textures, credited in `assets/CREDITS.md`. `boot.js` (the new
+  entry, also for the build) awaits `loadAssets()` then imports main.js. `assets.js`: `model(name, {w,h,d}, {uniform,
+  tint, ground, cast})` returns a Group, origin at the footprint centre (welds with the baker: only position/normal/uv
+  kept, materials shared; Classic gets Phong + nearest filtering), `paintPhoto(g, name, x, y, w, h, {tile, light, tint,
+  rgb})` draws a photo as the base layer in a surface painter. Every use falls back to the old code-built version if
+  an asset failed to load; floor `rng` draws are unchanged (layouts/saves identical). Swapped: desk (steel desk) +
+  its chair (moulded chair), wheelchair, ward bed (iron frame), instrument cart (tool cart), crate stacks (cartons),
+  hanging bulb lamps, B10 drums (red/grey dyed), B10 tool chests, bolt cutters part. Photo bases: plant floor + ceiling,
+  processing floor (quarry tile), drains walls/floor, office carpet + wallpaper, B10 hall floor, upstairs parquet,
+  boiler brick + floor. Build inlines the files as `window.OFFAL_ASSETS` (+~7 MB). Still code-made: the Foreman,
+  bodies/gore, lockers, lift, machines, vending machine, forklift, most other props, all films, sound.
 - Nov 2026 batch (owner list): **one Foreman on every floor**; deeper floors make him smarter instead (`D.ai`
   from config.js: 0 B1–B4, 1 B5–B7 = comes back to where he lost you, longer search, more lockers; 2 B8–B9 = silent
   `stalk` state creeping after you + waits in the dark where he lost you; 3 B10 = sees 25% further, faster patrol,

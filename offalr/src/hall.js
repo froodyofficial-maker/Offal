@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { TILE, WALL_H } from './config.js';
 import { makeRng } from './rng.js';
+import { model } from './assets.js';
 
 const tc = (t) => (t + 0.5) * TILE;
 const shared = new Map();
@@ -309,7 +310,7 @@ function dress(L, mats, group, out, h) {
 
   // ---- clutter: pallets of boxes, drums, roll cages, a forklift or two, wherever it won't cut anything off ----
   const P2 = h.P2;
-  const drum = (col) => { const g = new THREE.Group(); const b = mesh(cyl(0.29, 0.29, 0.88, 16), col); b.position.y = 0.44; g.add(b); for (const y of [0.3, 0.6]) { const r = mesh(cyl(0.3, 0.3, 0.03, 16), dark); r.position.y = y; g.add(r); } const lid = mesh(cyl(0.27, 0.27, 0.02, 16), dark); lid.position.y = 0.89; g.add(lid); return g; };
+  const drum = (col) => { const bought = model('barrel_03', { w: 0.6, h: 0.9 }, { uniform: true, tint: col === red ? 0x8a2418 : 0x4a4c4c }); if (bought) return bought; const g = new THREE.Group(); const b = mesh(cyl(0.29, 0.29, 0.88, 16), col); b.position.y = 0.44; g.add(b); for (const y of [0.3, 0.6]) { const r = mesh(cyl(0.3, 0.3, 0.03, 16), dark); r.position.y = y; g.add(r); } const lid = mesh(cyl(0.27, 0.27, 0.02, 16), dark); lid.position.y = 0.89; g.add(lid); return g; };
   const drums = () => { const g = new THREE.Group(); const n = 2 + ((rng() * 3) | 0); for (let i = 0; i < n; i++) { const d = drum(rng() < 0.5 ? red : dark); d.position.set((i % 2) * 0.62 - 0.3, 0, (i >> 1) * 0.62 - 0.3); d.rotation.y = rng() * 6; g.add(d); } if (rng() < 0.3) { const d = drum(red); d.rotation.z = Math.PI / 2; d.position.set(0.1, 0.3, 0.55); g.add(d); } return g; };
   const wrapped = () => { const g = new THREE.Group(); const pal = mesh(box(1.2, 0.14, 1.0), M.wood); pal.position.y = 0.07; g.add(pal); const hgt = [0.8, 1.1, 1.4, 1.7][(rng() * 4) | 0]; const st = mesh(box(1.12, hgt, 0.94), M.wrap); st.position.y = 0.14 + hgt / 2; g.add(st); return g; };
   const cage = () => { const g = new THREE.Group(); for (const [x, z] of [[-0.4, -0.35], [0.4, -0.35], [-0.4, 0.35], [0.4, 0.35]]) { const p = mesh(box(0.04, 1.7, 0.04), steel); p.position.set(x, 0.95, z); g.add(p); } for (const y of [0.15, 0.6, 1.05, 1.5]) for (const z of [-0.35, 0.35]) { const r = mesh(box(0.84, 0.03, 0.03), steel); r.position.set(0, y, z); g.add(r); } const base = mesh(box(0.86, 0.06, 0.74), dark); base.position.y = 0.12; g.add(base); for (let i = 0; i < 2; i++) { const c2 = mesh(box(0.6, 0.4, 0.5), M.wrap); c2.position.set(0, 0.36 + i * 0.42, 0); g.add(c2); } return g; };
