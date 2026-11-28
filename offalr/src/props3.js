@@ -3,6 +3,7 @@
 // of the night shift slept because they weren't allowed up, and the shrine they made for the ones who went missing.
 // (Phong everywhere: the remaster turns it into its own materials; Classic keeps it as it is.)
 import * as THREE from 'three';
+import { model } from './assets.js';
 import { canvas } from './textures.js';
 
 const phong = (o) => new THREE.MeshPhongMaterial(o);
@@ -67,6 +68,16 @@ export function smokeRack(mats, rng) {
 // a firebox in the wall: a brick hearth, an iron door hanging open on the embers. Origin on the wall, facing +Z
 export function firebox(mats) {
   const m = M(mats), g = new THREE.Group();
+  const stove = model('barrel_stove', { h: 0.95 }, { uniform: true }); // a drum stove (CC0)
+  if (stove) {
+    g.add(at(stove, 0, 0, 0.42));
+    const coals = new THREE.Group();
+    for (let i = 0; i < 14; i++) { const c = mk(new THREE.IcosahedronGeometry(0.04 + Math.random() * 0.03, 0), i % 3 ? m.ember : m.ash, false); c.position.set((Math.random() - 0.5) * 0.4, 0.9, 0.42 + (Math.random() - 0.5) * 0.4); coals.add(c); }
+    g.add(coals);
+    g.add(at(mk(cyl(0.09, 0.09, 2.1, 10), m.soot), 0.12, 2.0, 0.42)); // the flue, up into the dark
+    g.userData.glow = new THREE.Vector3(0, 1.0, 0.42);
+    return g;
+  }
   g.add(at(mk(box(1.3, 1.1, 0.6), m.brick), 0, 0.55, 0.3));
   g.add(at(mk(box(0.6, 0.45, 0.02), new THREE.MeshBasicMaterial({ color: 0x080302 }), false), 0, 0.42, 0.605)); // the mouth
   const coals = new THREE.Group();
@@ -100,12 +111,15 @@ export function renderVat(mats, rng) {
 // a bunk bed: steel frame, two thin mattresses, a blanket thrown back, boots under it. Origin at the floor, along X
 export function bunkBed(mats, rng) {
   const m = M(mats), g = new THREE.Group();
-  for (const x of [-0.95, 0.95]) for (const z of [-0.42, 0.42]) g.add(at(mk(box(0.04, 1.75, 0.04), m.iron), x, 0.875, z));
+  const frame = model('old_bed_frame', { w: 0.95, d: 2.0 }); // an iron bed (CC0), turned along X
+  if (frame) g.add(at(frame, 0, 0, 0, 0, Math.PI / 2, 0));
+  else for (const x of [-0.95, 0.95]) for (const z of [-0.42, 0.42]) g.add(at(mk(box(0.04, 1.75, 0.04), m.iron), x, 0.875, z));
   for (const y of [0.4, 1.35]) {
-    g.add(at(mk(box(1.95, 0.04, 0.9), m.iron), 0, y, 0));
-    g.add(at(mk(box(1.85, 0.1, 0.82), m.mattress), 0, y + 0.07, 0));
-    if (rng() < 0.8) { const b = mk(box(1.1, 0.04, 0.86), m.blanket, false); g.add(at(b, 0.35 + rng() * 0.2, y + 0.14, 0, 0, 0, (rng() - 0.5) * 0.06)); }
-    g.add(at(mk(box(0.35, 0.08, 0.5), m.paper), -0.72, y + 0.16, 0)); // a pillow, more or less
+    const top = !!frame && y > 1; // (an iron bed has one mattress: the draws for the top bunk are still made)
+    if (!frame) g.add(at(mk(box(1.95, 0.04, 0.9), m.iron), 0, y, 0));
+    if (!top) g.add(at(mk(box(1.85, 0.1, 0.82), m.mattress), 0, frame ? 0.55 : y + 0.07, 0));
+    if (rng() < 0.8) { const b = mk(box(1.1, 0.04, 0.86), m.blanket, false), bx = 0.35 + rng() * 0.2, bz = (rng() - 0.5) * 0.06; if (!top) g.add(at(b, bx, frame ? 0.62 : y + 0.14, 0, 0, 0, bz)); }
+    if (!top) g.add(at(mk(box(0.35, 0.08, 0.5), m.paper), -0.72, frame ? 0.64 : y + 0.16, 0)); // a pillow, more or less
   }
   for (const s of [-0.1, 0.1]) g.add(at(mk(box(0.12, 0.14, 0.28), m.soot), 0.4 + s, 0.07, 0.62)); // boots, side by side
   return g;
@@ -115,10 +129,16 @@ export function bunkBed(mats, rng) {
 // photographs of the missing, pinned up with whatever was to hand. Origin on the wall, facing +Z
 export function shrine(mats, rng) {
   const m = M(mats), g = new THREE.Group();
-  g.add(at(mk(box(1.5, 0.05, 0.5), m.wood), 0, 0.8, 0.3));
-  for (const x of [-0.65, 0.65]) g.add(at(mk(box(0.05, 0.8, 0.45), m.wood), x, 0.4, 0.3));
+  const table = model('wooden_table_02', { w: 1.5, h: 0.82, d: 0.5 }); // (CC0)
+  if (table) g.add(at(table, 0, 0, 0.3));
+  else {
+    g.add(at(mk(box(1.5, 0.05, 0.5), m.wood), 0, 0.8, 0.3));
+    for (const x of [-0.65, 0.65]) g.add(at(mk(box(0.05, 0.8, 0.45), m.wood), x, 0.4, 0.3));
+  }
   for (let i = 0; i < 9; i++) {
     const h = 0.04 + rng() * 0.14, x = (rng() - 0.5) * 1.3, z = 0.15 + rng() * 0.3;
+    const stick = model('brass_candleholders', { h: 0.2 + h }, { uniform: true, cast: false }); // a brass candlestick (CC0)
+    if (stick) { g.add(at(stick, x, 0.82, z)); g.add(at(mk(new THREE.ConeGeometry(0.008, 0.03, 6), m.flame, false), x, 0.82 + (0.2 + h) + 0.012, z)); continue; }
     g.add(at(mk(cyl(0.022, 0.025, h, 8), m.wax, false), x, 0.825 + h / 2, z));
     g.add(at(mk(new THREE.ConeGeometry(0.01, 0.035, 6), m.flame, false), x, 0.84 + h + 0.015, z));
     g.add(at(mk(cyl(0.035, 0.04, 0.008, 8), m.wax, false), x, 0.83, z)); // the wax run out round it

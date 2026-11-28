@@ -90,8 +90,21 @@ Done recently:
   its chair (moulded chair), wheelchair, ward bed (iron frame), instrument cart (tool cart), crate stacks (cartons),
   hanging bulb lamps, B10 drums (red/grey dyed), B10 tool chests, bolt cutters part. Photo bases: plant floor + ceiling,
   processing floor (quarry tile), drains walls/floor, office carpet + wallpaper, B10 hall floor, upstairs parquet,
-  boiler brick + floor. Build inlines the files as `window.OFFAL_ASSETS` (+~7 MB). Still code-made: the Foreman,
-  bodies/gore, lockers, lift, machines, vending machine, forklift, most other props, all films, sound.
+  boiler brick + floor. Build inlines the files as `window.OFFAL_ASSETS`.
+- **Step 1 of "everything human-made"** (owner wants every model/texture human-made; they're sourcing characters, gore,
+  sound themselves): 23 CC0 models now. Added: meeting/packing/butcher tables + shrine (`wooden_table_02`), pallet racks
+  + B10 roll cages (`worn_metal_rack`, cartons on the shelves), cooler units (`exterior_aircon_unit`), band saw →
+  pillar machine (`old_drill_press`), pump (`old_military_compressor`), junction ladder → stepladder (solid now),
+  dead plant (`potted_plant_02` dyed), bucket, tube lamps (`caged_hanging_light`), smokehouse firebox (`barrel_stove`),
+  bunks → iron bed, shrine candles (`brass_candleholders`), B10 export crates (`wooden_military_crate`, stencils gone),
+  wrapped pallets → cartons, column junction boxes (`power_box_01`). **Every wall/floor/ceiling painter** returns a
+  photo surface first (`PHOTO` table in textures.js: `photoWall`/`photoFloor`/`photoPlain`, 34 Poly Haven/ambientCG
+  photos), only blood + a trim line painted on top; the old painters are the fallback. Floor rng draws unchanged.
+  Still code-made (no free human-made match; owner sourcing): Foreman, bodies/carcasses/organs/gore, lockers, lift,
+  conveyor, mincer, hall machines (hopper/scald/saw/press), vending, fridge, copier, water cooler, sink/wash station,
+  IV stand, curtain, autopsy table, gurney, morgue drawer bank, body bags, specimen jars, nest, smoke racks, rendering
+  vats, filing cabinets, whiteboard, forklift, puzzle devices, pipes/outflow/chains/rails/catwalks/trusses, reefer
+  trailer, time clock, tape + TV, keepsakes, hotbar drops, torch, blood/water/ice, decals, films, sound, text.
 - Nov 2026 batch (owner list): **one Foreman on every floor**; deeper floors make him smarter instead (`D.ai`
   from config.js: 0 B1–B4, 1 B5–B7 = comes back to where he lost you, longer search, more lockers; 2 B8–B9 = silent
   `stalk` state creeping after you + waits in the dark where he lost you; 3 B10 = sees 25% further, faster patrol,

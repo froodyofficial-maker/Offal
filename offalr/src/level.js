@@ -1047,7 +1047,7 @@ export function buildLevel(L, mats) {
       case 'cistern': case 'junction': case 'pumproom': case 'nest': {
         for (let i = 0; i < 2; i++) { const sp = wallSpot(r); if (sp) onWall(P2.pipeRun(mats, TILE, rng), sp, 0, 1, false); }
         if (r.type !== 'nest') { const sp = wallSpot(r); if (sp) onWall(P2.outflow(mats, rng), sp, 0.6, 0.8); }
-        if (r.type === 'junction') { const sp = wallSpot(r); if (sp) onWall(P2.ladder(mats), sp, 0.15, 0.5, false); }
+        if (r.type === 'junction') { const sp = wallSpot(r); if (sp) onWall(P2.ladder(mats), sp, 0.95, 1.0); } // (a stepladder now: solid)
         const pt = r.type === 'pumproom' && inner.find(([x, y]) => canBlock(x, y));
         if (pt) { const [x, y] = pt, [cx, cz] = centerOf(x, y); add(P2.pump(mats, rng), cx - 0.4, cz, 0); collider(cx - 1.0, cz - 0.6, cx + 1.1, cz + 0.6); blockTile(x, y); }
         if (r.type === 'nest') {

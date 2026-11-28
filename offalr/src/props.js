@@ -605,10 +605,11 @@ export function cleaver(mats) {
 
 export function bucket(mats) {
   const g = new THREE.Group();
-  const b = mesh(cyl(0.16, 0.13, 0.32, 10), mats.steel);
-  b.position.y = 0.16;
+  const wood = model('wooden_bucket_01', { h: 0.5 }, { uniform: true }); // (CC0)
+  const b = wood || mesh(cyl(0.16, 0.13, 0.32, 10), mats.steel);
+  if (!wood) b.position.y = 0.16;
   const fill = mesh(cyl(0.15, 0.15, 0.01, 10), mats.blood, false);
-  fill.position.y = 0.3;
+  fill.position.y = wood ? 0.27 : 0.3;
   g.add(b, fill);
   return g;
 }
@@ -616,17 +617,21 @@ export function bucket(mats) {
 // ---------- furniture ----------
 export function butcherTable(mats, rng) {
   const g = new THREE.Group();
-  const top = mesh(box(1.8, 0.06, 0.8), mats.steel);
-  top.position.y = 0.9;
-  g.add(top);
-  for (const x of [-0.82, 0.82]) for (const z of [-0.34, 0.34]) {
-    const l = mesh(cyl(0.025, 0.025, 0.9, 6), mats.darkMetal);
-    l.position.set(x, 0.45, z);
-    g.add(l);
+  const block = model('wooden_table_02', { w: 1.8, h: 0.93, d: 0.8 }); // a heavy wooden table (CC0)
+  if (block) g.add(block);
+  else {
+    const top = mesh(box(1.8, 0.06, 0.8), mats.steel);
+    top.position.y = 0.9;
+    g.add(top);
+    for (const x of [-0.82, 0.82]) for (const z of [-0.34, 0.34]) {
+      const l = mesh(cyl(0.025, 0.025, 0.9, 6), mats.darkMetal);
+      l.position.set(x, 0.45, z);
+      g.add(l);
+    }
+    const shelf = mesh(box(1.7, 0.03, 0.7), mats.darkMetal);
+    shelf.position.y = 0.25;
+    g.add(shelf);
   }
-  const shelf = mesh(box(1.7, 0.03, 0.7), mats.darkMetal);
-  shelf.position.y = 0.25;
-  g.add(shelf);
   // what's on it
   const n = 2 + ((rng() * 3) | 0);
   for (let i = 0; i < n; i++) {
@@ -847,7 +852,15 @@ function dressLocker(g, body, door, hinge, mats, rng) {
 
 export function makeLamp(mats, kind) {
   const g = new THREE.Group();
-  if (kind === 'tube') {
+  if (kind === 'tube' && model('caged_hanging_light')) { // a caged fluorescent fitting on two chains (CC0), the tube lit inside
+    const fit = model('caged_hanging_light', { w: 1.05 }, { uniform: true, cast: false });
+    fit.position.y = 0.04 - 0.68;
+    const t = mesh(box(0.86, 0.035, 0.05), mats.lampOn, false);
+    t.position.y = 0.04 - 0.64;
+    g.add(fit, t);
+    g.position.y = WALL_H - 0.04;
+    g.userData.bulb = t;
+  } else if (kind === 'tube') {
     const h = mesh(box(1.3, 0.06, 0.2), mats.darkMetal, false);
     const t = mesh(box(1.2, 0.04, 0.08), mats.lampOn, false);
     t.position.y = -0.04;

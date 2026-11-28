@@ -242,6 +242,8 @@ export function waterCooler(mats) {
 }
 export function deadPlant(mats, rng) {
   const m = M(mats), g = g0();
+  const pot = model('potted_plant_02', { h: 0.85 }, { uniform: true, tint: 0x7a6440 }); // a pot plant gone brown (CC0)
+  if (pot) { for (let i = 0; i < 21; i++) rng(); return pot; }
   g.add(at(mesh(cyl(0.18, 0.13, 0.35, 8), m.plastic), 0, 0.175, 0));
   for (let i = 0; i < 7; i++) { const l = mesh(geo('leaf', () => new THREE.ConeGeometry(0.03, 0.5, 4)), phong({ color: 0x4a3a20 }), false); l.rotation.set((rng() - 0.5) * 1.6, rng() * 6, (rng() - 0.5) * 1.6); g.add(at(l, 0, 0.45, 0)); l.rotation.x += 0; }
   return g;
@@ -255,8 +257,12 @@ export function copier(mats) {
 }
 export function meetingTable(mats, rng, len = 3) {
   const m = M(mats), g = g0();
-  g.add(at(mesh(box(len, 0.06, 1.1), m.wood), 0, 0.75, 0));
-  for (const sx of [-1, 1]) g.add(at(mesh(box(0.08, 0.72, 0.8), m.wood), sx * (len / 2 - 0.3), 0.36, 0));
+  const nt = Math.max(1, Math.round(len / 1.13));
+  if (model('wooden_table_02')) for (let i = 0; i < nt; i++) g.add(at(model('wooden_table_02', { w: len / nt, h: 0.78, d: 1.1 }), -len / 2 + (i + 0.5) * (len / nt), 0, 0)); // tables pushed together (CC0)
+  else {
+    g.add(at(mesh(box(len, 0.06, 1.1), m.wood), 0, 0.75, 0));
+    for (const sx of [-1, 1]) g.add(at(mesh(box(0.08, 0.72, 0.8), m.wood), sx * (len / 2 - 0.3), 0.36, 0));
+  }
   for (let i = 0; i < Math.floor(len / 0.75); i++) for (const sz of [-1, 1]) {
     if (rng() < 0.2) continue;
     const ch = officeChair(mats, rng);
@@ -325,6 +331,12 @@ export function outflow(mats, rng) {
 }
 export function ladder(mats) {
   const g = g0();
+  const step = model('wooden_ladder', { h: 1.9 }, { uniform: true }); // a stepladder left under the shaft (CC0)
+  if (step) {
+    g.add(at(step, 0, 0, 0.45));
+    g.add(at(mesh(cyl(0.45, 0.45, 0.02, 14), new THREE.MeshBasicMaterial({ color: 0x020202 }), false), 0, WALL_H - 0.005, 0.4));
+    return g;
+  }
   for (const sx of [-1, 1]) g.add(at(mesh(box(0.04, WALL_H, 0.04), mats.rust[0]), sx * 0.22, WALL_H / 2, 0.08));
   for (let y = 0.3; y < WALL_H; y += 0.3) { const rung = mesh(cyl(0.015, 0.015, 0.44, 5), mats.rust[0], false); rung.rotation.z = Math.PI / 2; g.add(at(rung, 0, y, 0.08)); }
   const shaft = mesh(cyl(0.45, 0.45, 0.02, 14), new THREE.MeshBasicMaterial({ color: 0x020202 }), false);
@@ -333,6 +345,8 @@ export function ladder(mats) {
 }
 export function pump(mats, rng) {
   const m = M(mats), g = g0();
+  const comp = model('old_military_compressor', { d: 2.0 }, { uniform: true }); // a compressor on its tank (CC0)
+  if (comp) { g.add(at(comp, 0.5, 0, 0, Math.PI / 2)); return g; }
   const tank = mesh(cyl(0.6, 0.6, 1.6, 14), mats.rust[2]); g.add(at(tank, 0, 0.8, 0));
   g.add(at(mesh(box(0.8, 0.6, 0.6), m.greenMetal), 1.0, 0.3, 0));
   const fly = mesh(cyl(0.35, 0.35, 0.1, 14), m.black); fly.rotation.z = Math.PI / 2; g.add(at(fly, 1.45, 0.4, 0));
@@ -459,20 +473,23 @@ function softWater(m, tiles, TILE, L) {
 // a bay of pallet racking, len long (along X), with boxes and plastic-wrapped meat on its shelves
 export function palletRack(mats, rng, len = 3.6) {
   const m = M(mats), g = g0();
-  const D = 1.0, levels = [0.15, 1.05, 1.95];
-  for (let x = -len / 2; x <= len / 2 + 0.01; x += len / 2) for (const z of [-D / 2, D / 2]) g.add(at(mesh(box(0.08, 2.8, 0.08), m.rackBlue), x, 1.4, z));
-  for (const y of levels) for (const z of [-D / 2, D / 2]) g.add(at(mesh(box(len, 0.1, 0.06), m.rackOrange), 0, y, z));
+  const D = 1.0, steel = !!model('worn_metal_rack'), levels = steel ? [0.54, 1.21, 1.91] : [0.15, 1.05, 1.95];
+  if (steel) { const n = Math.max(1, Math.round(len / 0.92)); for (let i = 0; i < n; i++) g.add(at(model('worn_metal_rack', { w: len / n, h: 2.66, d: D }), -len / 2 + (i + 0.5) * (len / n), 0, 0)); } // steel shelving (CC0)
+  else {
+    for (let x = -len / 2; x <= len / 2 + 0.01; x += len / 2) for (const z of [-D / 2, D / 2]) g.add(at(mesh(box(0.08, 2.8, 0.08), m.rackBlue), x, 1.4, z));
+    for (const y of levels) for (const z of [-D / 2, D / 2]) g.add(at(mesh(box(len, 0.1, 0.06), m.rackOrange), 0, y, z));
+  }
   for (const y of levels) for (let x = -len / 2 + 0.5; x < len / 2; x += 0.9) {
     if (rng() < 0.2) continue;
     const k = rng();
-    if (k < 0.55) { const h = 0.3 + rng() * 0.4; const b = mesh(box(0.8, h, 0.85), m.boxes); g.add(at(b, x, y + 0.05 + h / 2, 0, (rng() - 0.5) * 0.15)); }
+    if (k < 0.55) { const h = (0.3 + rng() * 0.4) * (steel ? 0.85 : 1), ry = (rng() - 0.5) * 0.15; const b = model('cardboard_box_01', { w: 0.8, h, d: 0.85 }) || mesh(box(0.8, h, 0.85), m.boxes); if (b.isMesh) b.position.y = h / 2; const o = g0(); o.add(b); g.add(at(o, x, y + 0.05, 0, ry)); }
     else { // a side of something, shrink-wrapped and frozen, red showing through the plastic
       const w = mesh(cap(0.22, 0.45), m.wrap); w.rotation.z = Math.PI / 2; g.add(at(w, x, y + 0.27, 0));
       const meat = mesh(cap(0.19, 0.4), mats.meat, false); meat.rotation.z = Math.PI / 2; g.add(at(meat, x, y + 0.27, 0));
     }
   }
   // frost on the top shelf
-  g.add(at(mesh(box(len, 0.02, D), m.ice, false), 0, 2.81, 0));
+  g.add(at(mesh(box(len, 0.02, D), m.ice, false), 0, steel ? 2.67 : 2.81, 0));
   return g;
 }
 export function forklift(mats, rng) {
@@ -483,8 +500,12 @@ export function forklift(mats, rng) {
 // a refrigeration unit high on a wall: fans, coils, icicles; origin on the wall facing +Z
 export function coolerUnit(mats, rng) {
   const m = M(mats), g = g0();
-  g.add(at(mesh(box(1.6, 0.55, 0.6), m.beigeMetal), 0, WALL_H - 0.45, 0.3));
-  for (const x of [-0.45, 0.45]) { const f = mesh(cyl(0.22, 0.22, 0.02, 12), m.black, false); f.rotation.x = Math.PI / 2; g.add(at(f, x, WALL_H - 0.45, 0.61)); }
+  const unit = model('exterior_aircon_unit', { w: 1.4, h: 0.95, d: 0.5 }); // a condensing unit on its bracket (CC0)
+  if (unit) g.add(at(unit, 0, WALL_H - 1.15, 0.26));
+  else {
+    g.add(at(mesh(box(1.6, 0.55, 0.6), m.beigeMetal), 0, WALL_H - 0.45, 0.3));
+    for (const x of [-0.45, 0.45]) { const f = mesh(cyl(0.22, 0.22, 0.02, 12), m.black, false); f.rotation.x = Math.PI / 2; g.add(at(f, x, WALL_H - 0.45, 0.61)); }
+  }
   for (let i = 0; i < 9; i++) { const ic = mesh(geo('icicle', () => new THREE.ConeGeometry(0.025, 0.3, 5)), m.ice, false); ic.rotation.x = Math.PI; ic.scale.y = 0.5 + rng(); g.add(at(ic, -0.75 + i * 0.19, WALL_H - 0.8 - ic.scale.y * 0.1, 0.55)); }
   return g;
 }
@@ -614,6 +635,13 @@ export function conveyor(mats, rng, len = 3.6) {
 // the band saw that cuts the carcasses into primals: a tall steel cabinet, the blade running between two wheels
 export function bandsaw(mats, rng) {
   const f = F(mats), g = g0();
+  const press = model('old_drill_press', { h: 1.4 }, { uniform: true }); // a pillar machine (CC0)
+  if (press) {
+    g.add(press);
+    for (let i = 0; i < 3; i++) { const c = meatChunk(mats, rng); c.position.set((rng() - 0.5) * 0.6, 0.03, 0.45 + rng() * 0.2); g.add(c); }
+    g.add(decal(mats.pool[0], 1.4, 0, 0.5, rng() * 6));
+    return g;
+  }
   g.add(atr(mesh(box(0.8, 0.9, 0.7), f.ss), 0, 0.45, 0)); // base
   g.add(atr(mesh(box(0.9, 0.04, 0.9), f.ss), 0, 0.92, 0)); // table
   g.add(atr(mesh(box(0.7, 1.0, 0.3), f.ss), 0, 1.5, -0.25)); // upper wheel housing
@@ -644,9 +672,13 @@ export function mincer(mats, rng) {
 // a packing table: stainless, trays of cut meat in film, a roll of wrap, flat-pack cartons
 export function packTable(mats, rng) {
   const f = F(mats), m = M(mats), g = g0();
-  g.add(atr(mesh(box(1.8, 0.05, 0.8), f.ss), 0, 0.9, 0));
-  for (const [x, z] of [[-0.82, -0.34], [0.82, -0.34], [-0.82, 0.34], [0.82, 0.34]]) g.add(atr(mesh(box(0.05, 0.9, 0.05), f.ss), x, 0.45, z));
-  g.add(atr(mesh(box(1.7, 0.03, 0.7), f.ss), 0, 0.25, 0)); // under-shelf
+  const tb = model('wooden_table_02', { w: 1.8, h: 0.92, d: 0.8 }); // a work table (CC0)
+  if (tb) g.add(tb);
+  else {
+    g.add(atr(mesh(box(1.8, 0.05, 0.8), f.ss), 0, 0.9, 0));
+    for (const [x, z] of [[-0.82, -0.34], [0.82, -0.34], [-0.82, 0.34], [0.82, 0.34]]) g.add(atr(mesh(box(0.05, 0.9, 0.05), f.ss), x, 0.45, z));
+    g.add(atr(mesh(box(1.7, 0.03, 0.7), f.ss), 0, 0.25, 0)); // under-shelf
+  }
   for (let i = 0; i < 6; i++) {
     const x = -0.7 + (i % 3) * 0.32, z = i < 3 ? -0.18 : 0.15;
     if (rng() < 0.2) continue;
@@ -656,7 +688,7 @@ export function packTable(mats, rng) {
     g.add(atr(mesh(box(0.1, 0.002, 0.06), f.label, false), x + 0.05, 1.0, z));
   }
   const roll = mesh(cyl(0.06, 0.06, 0.5, 12), m.wrap); g.add(atr(roll, 0.6, 0.98, 0.25, 0, 0, Math.PI / 2));
-  for (let i = 0; i < 4; i++) g.add(atr(mesh(box(0.5, 0.012, 0.4), m.boxes), -0.3 + (rng() - 0.5) * 0.1, 0.27 + i * 0.013, 0, 0, rng() * 0.2, 0)); // flat cartons
+  for (let i = 0; i < 4; i++) { const x = -0.3 + (rng() - 0.5) * 0.1, ry = rng() * 0.2; if (!tb) g.add(atr(mesh(box(0.5, 0.012, 0.4), m.boxes), x, 0.27 + i * 0.013, 0, 0, ry, 0)); } // flat cartons (the table has no shelf)
   return g;
 }
 // wash-down: a long trough with taps, a hose on its reel, white aprons and boots on pegs. Against a wall, facing +z

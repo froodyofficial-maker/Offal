@@ -6,9 +6,16 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 
 export const MODELS = ['metal_office_desk', 'SchoolChair_01', 'wheelchair_01', 'metal_tool_chest', 'barrel_03', 'cardboard_box_01',
-  'hanging_industrial_lamp', 'bolt_cutters_01', 'old_bed_frame', 'tool_cart'];
+  'hanging_industrial_lamp', 'bolt_cutters_01', 'old_bed_frame', 'tool_cart', 'potted_plant_02', 'wooden_table_02', 'wooden_ladder',
+  'worn_metal_rack', 'old_drill_press', 'barrel_stove', 'wooden_military_crate', 'power_box_01', 'wooden_bucket_01',
+  'old_military_compressor', 'caged_hanging_light', 'exterior_aircon_unit', 'brass_candleholders'];
 export const PHOTOS = ['concrete_floor_damaged_01', 'rough_concrete', 'dirty_tiles', 'dark_brick_wall', 'damaged_concrete_floor',
-  'dirty_carpet', 'decrepit_wallpaper', 'painted_worn_brick', 'hangar_concrete_floor', 'herringbone_parquet'];
+  'dirty_carpet', 'decrepit_wallpaper', 'painted_worn_brick', 'hangar_concrete_floor', 'herringbone_parquet',
+  'long_white_tiles', 'painted_concrete', 'old_linoleum_flooring_01', 'concrete_block_wall', 'red_brick', 'concrete_wall_004',
+  'box_profile_metal_sheet', 'corrugated_iron', 'corrugated_iron_02', 'rusty_corrugated_iron', 'dark_paneled_wood',
+  'white_plaster_rough_01', 'wood_textured_concrete', 'terracotta_floor_tiles', 'dirty_concrete', 'concrete_wall_008',
+  'anti_slip_concrete', 'acg_Tiles107', 'acg_Tiles074', 'acg_OfficeCeiling001', 'acg_Wallpaper001A', 'acg_MetalWalkway014',
+  'acg_ThatchedRoof002A', 'acg_DiamondPlate009'];
 
 const url = (f) => (globalThis.OFFAL_ASSETS && globalThis.OFFAL_ASSETS[f]) || 'assets/' + f;
 const models = {}, photos = {};
@@ -118,13 +125,15 @@ function tinted(m, hex) {
 
 // a photo texture drawn into one of the surface painters' canvases: tiled every `tile` units across x0..x0+w,
 // y0..y0+h, then shaded towards rgb by `tint` (0 none .. 1 all) and lightened/darkened by `light` (1 as is)
-export function paintPhoto(g, n, x0, y0, w, h, { tile = 256, tint = 0, rgb = '0,0,0', light = 1, alpha = 1 } = {}) {
+export function paintPhoto(g, n, x0, y0, w, h, { tile = 256, tint = 0, rgb = '0,0,0', light = 1, alpha = 1, gray = 0 } = {}) {
   const img = photos[n];
   if (!img) return false;
   g.save();
   g.beginPath(); g.rect(x0, y0, w, h); g.clip();
   g.globalAlpha = alpha;
+  if (gray) g.filter = `grayscale(${gray})`;
   for (let y = y0; y < y0 + h; y += tile) for (let x = x0; x < x0 + w; x += tile) g.drawImage(img, x, y, tile, tile);
+  g.filter = 'none';
   g.globalAlpha = 1;
   if (light < 1) { g.fillStyle = `rgba(0,0,0,${1 - light})`; g.fillRect(x0, y0, w, h); }
   else if (light > 1) { g.fillStyle = `rgba(255,255,255,${Math.min(1, light - 1)})`; g.fillRect(x0, y0, w, h); }

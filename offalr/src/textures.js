@@ -2,7 +2,7 @@
 // rust, and a lot of blood. The blood painters are also used by the HUD to splatter the screen.
 import * as THREE from 'three';
 import { makeRng } from './rng.js';
-import { paintPhoto } from './assets.js';
+import { paintPhoto, photo } from './assets.js';
 import { derivePBR } from './pbr.js';
 import { patchWet } from './wet.js';
 import { patchFlesh } from './flesh.js';
@@ -279,9 +279,82 @@ function streaks(g, w, h, n, rgb, aMax, rng, fromTop = true) {
   }
 }
 
+
+// ---------- surfaces from photographs ----------
+// Every wall, floor and ceiling is built from CC0 photo textures (assets.js, credited in assets/CREDITS.md): one or two
+// photos in bands, a dark trim line where they meet, and the game's blood on top. The painted versions below are only
+// the fallback if the photos failed to load.
+function photoWall(gore, seed, layers, trims = []) {
+  if (!photo(layers[0][0])) return null;
+  const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(seed);
+  for (const [n, y0, h, o] of layers) paintPhoto(g, n, 0, y0, W, h, o);
+  for (const [y, h, col] of trims) { g.fillStyle = col; g.fillRect(0, y, W, h); }
+  wallBlood(g, W, H, gore, rng);
+  if (gore >= 2) for (let i = 0; i < 8 * gore; i++) drip(g, rng() * W, 0, 20 + rng() * 120, 1.5 + rng() * 3, BLOOD.dark, 0.7);
+  return c;
+}
+// floors: kind 0 clean, 1 a pool, 2 a drain with the floor run into it, 3 a trail dragged across
+function photoFloor(kind, seed, n, o) {
+  if (!photo(n)) return null;
+  const S = 256, { c, g } = hq(S, S), rng = makeRng(seed);
+  paintPhoto(g, n, 0, 0, S, S, o);
+  if (kind === 1) bloodPool(g, S / 2, S / 2, 44, rng);
+  if (kind === 2) {
+    bloodPool(g, S / 2, S / 2, 52, rng);
+    g.fillStyle = '#0b0908'; g.fillRect(S / 2 - 22, S / 2 - 22, 44, 44);
+    g.fillStyle = '#3a3430'; for (let i = 0; i < 6; i++) g.fillRect(S / 2 - 20, S / 2 - 18 + i * 7, 40, 3);
+  }
+  if (kind === 3) smear(g, S / 2, 0, 50, S, 0, rng, BLOOD.dried);
+  return c;
+}
+function photoPlain(n, o) {
+  if (!photo(n)) return null;
+  const S = 256, { c, g } = hq(S, S);
+  paintPhoto(g, n, 0, 0, S, S, o);
+  return c;
+}
+const TILE_COL = ['186,182,164', '150,170,172', '178,160,130'], BAND_COL = ['80,104,84', '70,100,104', '120,70,50'];
+const PHOTO = {
+  wallCanvas: (gore, style) => photoWall(gore, 101 + gore * 17 + style * 131, [['acg_Tiles107', 0, 256, { tile: 128, tint: 0.6, rgb: TILE_COL[style], light: 0.74 }], ['painted_concrete', 256, 128, { gray: 1, tint: 0.85, rgb: BAND_COL[style], light: 0.85 }]], [[252, 5, '#151311']]),
+  morgueWallCanvas: (gore) => photoWall(gore, 501 + gore * 29, [['long_white_tiles', 0, 288, { tile: 128, tint: 0.4, rgb: '170,195,215', light: 0.78 }], ['corrugated_iron', 288, 96, { tile: 128, light: 0.7 }]], [[285, 4, '#1a2026']]),
+  wardWallCanvas: (gore) => photoWall(gore, 901 + gore * 31, [['long_white_tiles', 0, 250, { tile: 128, tint: 0.45, rgb: '200,222,205', light: 0.76 }], ['painted_concrete', 250, 134, { light: 0.62 }]], [[247, 5, '#1a221c']]),
+  wardFloorCanvas: (kind) => photoFloor(kind, 931 + kind * 7, 'old_linoleum_flooring_01', { gray: 0.6, tint: 0.3, rgb: '170,190,180', light: 0.78 }),
+  dropCeiling: (seed, base) => photoPlain('acg_OfficeCeiling001', { tint: 0.5, rgb: base.join(','), light: 0.8 }),
+  officeWallCanvas: (gore) => photoWall(gore, 611 + gore * 13, [['decrepit_wallpaper', 0, 250, { light: 0.95 }], ['dark_paneled_wood', 260, 124, { tile: 128, light: 0.8 }]], [[250, 10, '#3a2614'], [370, 14, '#20150b']]),
+  officeFloorCanvas: (kind) => photoFloor(kind, 641 + kind * 3, 'dirty_carpet', { tile: 64, light: 0.95, tint: 0.25, rgb: '150,160,180' }),
+  hiringWallCanvas: (gore) => photoWall(gore, 911 + gore * 7, [['concrete_block_wall', 0, 262, { gray: 1, tint: 0.7, rgb: '130,160,130', light: 0.95 }], ['concrete_block_wall', 262, 122, { gray: 1, tint: 0.85, rgb: '60,90,70', light: 0.7 }]], [[258, 5, '#16201a']]),
+  hiringFloorCanvas: (kind) => photoFloor(kind, 931 + kind * 5, 'acg_Tiles074', { tile: 128, gray: 0.7, tint: 0.3, rgb: '150,160,140', light: 0.55 }),
+  smokeWallCanvas: (gore) => photoWall(gore, 1201 + gore * 9, [['red_brick', 0, 384, { tile: 128, gray: 0.5, tint: 0.5, rgb: '120,90,60', light: 0.4 }]]),
+  smokeFloorCanvas: (kind) => photoFloor(kind, 1221 + kind * 7, 'dirty_concrete', { tint: 0.5, rgb: '200,160,100', light: 0.7 }),
+  sewerWallCanvas: (gore) => photoWall(gore, 711 + gore * 11, [['dark_brick_wall', 0, 274, { tile: 128, light: 0.72, tint: 0.55, rgb: '120,105,95' }], ['dark_brick_wall', 274, 110, { tile: 128, light: 0.35, tint: 0.6, rgb: '60,80,40' }]]),
+  sewerFloorCanvas: (kind) => photoFloor(kind, 741 + kind * 5, 'damaged_concrete_floor', { light: 0.6 }),
+  sewerCeilCanvas: () => photoPlain('concrete_wall_008', { light: 0.35 }),
+  freezeWallCanvas: (gore) => photoWall(gore, 811 + gore * 17, [['corrugated_iron', 0, 330, { light: 0.9 }], ['corrugated_iron', 330, 54, { light: 0.55 }]], [[328, 3, '#2a3036']]),
+  freezeFloorCanvas: (kind) => photoFloor(kind, 841 + kind * 9, 'anti_slip_concrete', { gray: 0.8, tint: 0.2, rgb: '200,215,230', light: 0.85 }),
+  freezeCeilCanvas: () => photoPlain('corrugated_iron_02', { light: 0.8 }),
+  factoryWallCanvas: (gore) => photoWall(gore, 911 + gore * 13, [['concrete_block_wall', 0, 234, { light: 1.1, tint: 0.3, rgb: '200,190,160' }], ['painted_concrete', 234, 150, { light: 0.6 }]], [[230, 4, '#1e2a22'], [370, 14, '#1e2a22']]),
+  factoryFloorCanvas: (kind) => photoFloor(kind, 931 + kind * 7, 'dirty_tiles', { light: 0.85 }),
+  factoryCeilCanvas: () => photoPlain('rusty_corrugated_iron', { light: 0.35 }),
+  floorCanvas: (kind) => photoFloor(kind, 707 + kind * 33, 'concrete_floor_damaged_01', { light: 0.78 }),
+  ceilingCanvas: () => photoPlain('rough_concrete', { tile: 128, light: 0.3, tint: 0.3, rgb: '150,120,90' }),
+  plant98WallCanvas: (gore) => photoWall(gore, 1994 + gore * 13, [['box_profile_metal_sheet', 0, 320, { gray: 1, light: 0.55 }], ['concrete_wall_004', 320, 64, { light: 0.6 }]], [[318, 3, '#1a1c1e']]),
+  plant98UpperCanvas: () => photoWall(0, 1995, [['box_profile_metal_sheet', 0, 384, { gray: 1, light: 0.5 }]]),
+  plant98FloorCanvas: (kind) => photoFloor(kind, 1996 + kind * 7, 'hangar_concrete_floor', { light: 1.35 }),
+  plant98CeilCanvas: () => photoPlain('corrugated_iron_02', { gray: 1, light: 0.6 }),
+  mgmtWallCanvas: (gore) => photoWall(gore, 1201 + gore * 9, [['acg_Wallpaper001A', 0, 230, { tint: 0.6, rgb: '170,140,90', light: 0.85 }], ['dark_paneled_wood', 240, 144, { tile: 128, light: 0.8 }]], [[230, 10, '#2a1a0e'], [372, 12, '#1a0f08']]),
+  mgmtFloorCanvas: (kind) => photoFloor(kind, 1221 + kind * 5, 'herringbone_parquet', { light: 0.55, tint: 0.35, rgb: '120,70,40' }),
+  mgmtCeilCanvas: () => photoPlain('white_plaster_rough_01', { tile: 128, light: 0.55 }),
+  boilerWallCanvas: (gore) => photoWall(gore, 1301 + gore * 11, [['painted_worn_brick', 0, 220, { light: 0.92 }], ['painted_worn_brick', 220, 164, { light: 0.55, tint: 0.85, rgb: '40,90,55' }]], [[217, 6, '#16241a']]),
+  boilerFloorCanvas: (kind) => photoFloor(kind, 1321 + kind * 7, 'concrete_floor_damaged_01', { light: 0.85 }),
+  boilerCeilCanvas: () => photoPlain('wood_textured_concrete', { light: 0.35 }),
+  stairWallCanvas: () => photoWall(0, 1361, [['concrete_wall_004', 0, 384, { light: 0.75 }]]),
+  sectionFloorCanvas: (kind) => photoPlain([null, 'acg_MetalWalkway014', 'terracotta_floor_tiles', 'acg_ThatchedRoof002A', 'acg_DiamondPlate009'][kind], [null, { tile: 128, gray: 0.5, light: 0.7 }, { light: 0.8 }, { tint: 0.4, rgb: '200,170,100', light: 0.9 }, { light: 0.9 }][kind]),
+};
+
 // ---------- surfaces ----------
 // wall: 2 m wide x 3 m tall, one face per canvas. gore 0 (grimy) .. 3 (soaked)
 function wallCanvas(gore, style) {
+  { const ph = PHOTO.wallCanvas(gore, style); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(101 + gore * 17 + style * 131);
   const band = H - 128; // lower metre is painted
   const tileCol = style === 1 ? [150, 170, 172] : style === 2 ? [178, 160, 130] : [186, 182, 164];
@@ -326,6 +399,7 @@ function wallCanvas(gore, style) {
 
 // the morgue: big glazed tiles gone blue with cold, frost creeping down from the ceiling
 function morgueWallCanvas(gore) {
+  { const ph = PHOTO.morgueWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(501 + gore * 29);
   g.fillStyle = '#3a4650';
   g.fillRect(0, 0, W, H);
@@ -371,6 +445,7 @@ function morgueWallCanvas(gore) {
 }
 
 function floorCanvas(kind) {
+  { const ph = PHOTO.floorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(707 + kind * 33);
   if (!paintPhoto(g, 'concrete_floor_damaged_01', 0, 0, S, S, { light: 0.78 })) { // (CC0 photo; painted if it's missing)
     g.fillStyle = '#3d3a35';
@@ -415,6 +490,7 @@ function floorCanvas(kind) {
 }
 
 function ceilingCanvas() {
+  { const ph = PHOTO.ceilingCanvas(); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(9);
   if (!paintPhoto(g, 'rough_concrete', 0, 0, S, S, { tile: 128, light: 0.3, tint: 0.3, rgb: '150,120,90' })) {
     g.fillStyle = '#26231f';
@@ -441,6 +517,7 @@ function wallBlood(g, W, H, gore, rng, scale = 1) {
 }
 // a drop ceiling: square panels in a metal grid, water stains, a panel or two missing
 function dropCeiling(seed, base, grid) {
+  { const ph = PHOTO.dropCeiling(seed, base, grid); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(seed);
   g.fillStyle = grid;
   g.fillRect(0, 0, S, S);
@@ -459,6 +536,7 @@ function dropCeiling(seed, base, grid) {
 
 // hospital: small white tiles above a band of green paint, a steel kick plate, and decades of mould
 function wardWallCanvas(gore) {
+  { const ph = PHOTO.wardWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(901 + gore * 31);
   g.fillStyle = '#6c706a';
   g.fillRect(0, 0, W, H);
@@ -490,6 +568,7 @@ function wardWallCanvas(gore) {
 }
 // hospital floor: a cream and grey-green chequerboard of lino tiles, worn through in the walkways
 function wardFloorCanvas(kind) {
+  { const ph = PHOTO.wardFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(931 + kind * 7);
   const n = 8, ts = S / n;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -515,6 +594,7 @@ function wardFloorCanvas(kind) {
 
 // offices: faded wallpaper above a dado rail, wood panelling below, nicotine and water damage
 function officeWallCanvas(gore) {
+  { const ph = PHOTO.officeWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(611 + gore * 13);
   g.fillStyle = '#9e9472';
   g.fillRect(0, 0, W, H);
@@ -540,6 +620,7 @@ function officeWallCanvas(gore) {
 // the hiring office (the sub-level under it all): painted cinder block, institutional green over a darker band,
 // a strip light's worth of yellowing on the paint. Not the wallpaper of the offices upstairs
 function hiringWallCanvas(gore) {
+  { const ph = PHOTO.hiringWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(911 + gore * 7);
   const band = 250;
   g.fillStyle = '#8fa48e'; g.fillRect(0, 0, W, band);
@@ -563,6 +644,7 @@ function hiringWallCanvas(gore) {
 }
 // linoleum: oxblood and cream squares, waxed to a shine once and walked dull since, cracked at the seams
 function hiringFloorCanvas(kind) {
+  { const ph = PHOTO.hiringFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(931 + kind * 5);
   const n = 4, ts = S / n;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -583,6 +665,7 @@ function hiringFloorCanvas(kind) {
 }
 // B9, the smokehouse: old brick blackened to the ceiling, fat run down it and set, the plaster long gone
 function smokeWallCanvas(gore) {
+  { const ph = PHOTO.smokeWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(1201 + gore * 9);
   g.fillStyle = '#1e1410'; g.fillRect(0, 0, W, H);
   for (let y = 0, row = 0; y < H; y += 20, row++) for (let x = row % 2 ? -20 : 0; x < W; x += 40) {
@@ -599,6 +682,7 @@ function smokeWallCanvas(gore) {
 }
 // its floor: black concrete under ash and a skin of tallow, a drain channel, footprints where it's been walked
 function smokeFloorCanvas(kind) {
+  { const ph = PHOTO.smokeFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1221 + kind * 7);
   g.fillStyle = '#262220'; g.fillRect(0, 0, S, S);
   blotches(g, S, S, 120, 4, 30, '60,56,50', 0.35, rng); // ash
@@ -612,6 +696,7 @@ function smokeFloorCanvas(kind) {
 }
 // carpet tiles: blue-grey, each laid at right angles to the next, trodden into paths
 function officeFloorCanvas(kind) {
+  { const ph = PHOTO.officeFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(641 + kind * 3);
   const n = 4, ts = S / n;
   const photo = paintPhoto(g, 'dirty_carpet', 0, 0, S, S, { tile: ts, light: 0.95, tint: 0.25, rgb: '150,160,180' }); // carpet tiles (CC0 photo)
@@ -634,6 +719,7 @@ function officeFloorCanvas(kind) {
 
 // the drains: Victorian brick, black slime up to the high-water line, salt bleeding out of the joints
 function sewerWallCanvas(gore) {
+  { const ph = PHOTO.sewerWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(711 + gore * 11);
   if (!paintPhoto(g, 'dark_brick_wall', 0, 0, W, H, { tile: 128, light: 0.72, tint: 0.55, rgb: '120,105,95' })) { // (CC0 photo)
     g.fillStyle = '#2a1e18';
@@ -661,6 +747,7 @@ function sewerWallCanvas(gore) {
   return c;
 }
 function sewerFloorCanvas(kind) {
+  { const ph = PHOTO.sewerFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(741 + kind * 5);
   if (!paintPhoto(g, 'damaged_concrete_floor', 0, 0, S, S, { light: 0.6 })) { // (CC0 photo)
     g.fillStyle = '#1a1712';
@@ -681,6 +768,7 @@ function sewerFloorCanvas(kind) {
   return c;
 }
 function sewerCeilCanvas() {
+  { const ph = PHOTO.sewerCeilCanvas(); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(777);
   g.fillStyle = '#1c1410';
   g.fillRect(0, 0, S, S);
@@ -693,6 +781,7 @@ function sewerCeilCanvas() {
 
 // the deep freeze: insulated panels a metre wide, frost growing out of every seam, the lower half dented by forklifts
 function freezeWallCanvas(gore) {
+  { const ph = PHOTO.freezeWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(811 + gore * 17);
   const gr = g.createLinearGradient(0, 0, 0, H);
   gr.addColorStop(0, '#b8c4cc'); gr.addColorStop(1, '#8e9aa2');
@@ -716,6 +805,7 @@ function freezeWallCanvas(gore) {
   return c;
 }
 function freezeFloorCanvas(kind) {
+  { const ph = PHOTO.freezeFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(841 + kind * 9);
   g.fillStyle = '#7a8086'; g.fillRect(0, 0, S, S);
   blotches(g, S, S, 160, 4, 30, '60,64,70', 0.15, rng);
@@ -730,6 +820,7 @@ function freezeFloorCanvas(kind) {
 // painted blockwork: grubby cream above, a dark green dado, a black-and-yellow guard band at knee height where the
 // carts hit it, conduit and a pipe run along the top
 function factoryWallCanvas(gore) {
+  { const ph = PHOTO.factoryWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(911 + gore * 13);
   g.fillStyle = '#b8b29a'; g.fillRect(0, 0, W, H);
   // the blocks, each a slightly different shade, with mortar lines
@@ -759,6 +850,7 @@ function factoryWallCanvas(gore) {
 // the factory floor: red-brown resin, worn grey in the walkways, yellow lane lines, a steel drain; kind 1 blood,
 // kind 2 a grated drain with the floor running into it, kind 3 the walkway
 function factoryFloorCanvas(kind) {
+  { const ph = PHOTO.factoryFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(931 + kind * 7);
   if (paintPhoto(g, 'dirty_tiles', 0, 0, S, S, { light: 0.85 })) blotches(g, S, S, 60, 6, 40, '120,110,100', 0.16, rng); // red quarry tile (CC0 photo), worn grey in places
   else {
@@ -780,6 +872,7 @@ function factoryFloorCanvas(kind) {
 }
 // the ceiling: open steel decking with the ducting and cable trays left exposed
 function factoryCeilCanvas() {
+  { const ph = PHOTO.factoryCeilCanvas(); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(951);
   for (let x = 0; x < S; x += 32) { const gr = g.createLinearGradient(x, 0, x + 32, 0); gr.addColorStop(0, '#2c2e2c'); gr.addColorStop(0.5, '#4a4e4a'); gr.addColorStop(1, '#262826'); g.fillStyle = gr; g.fillRect(x, 0, 32, S); }
   g.fillStyle = '#5a5e5a'; g.fillRect(0, 100, S, 26); g.fillStyle = '#3a3c3a'; g.fillRect(0, 104, S, 3); g.fillRect(0, 120, S, 3); // a duct
@@ -800,6 +893,7 @@ const ribs = (g, x0, w, y0, h, base, rib = 16) => { // standing-seam cladding: a
   }
 };
 function plant98WallCanvas(gore) {
+  { const ph = PHOTO.plant98WallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(1994 + gore * 13);
   const plinth = H - 154; // the bottom 1.2 m is poured concrete
   ribs(g, 0, W, 0, plinth, [116, 122, 126]); // (dark steel)
@@ -819,6 +913,7 @@ function plant98WallCanvas(gore) {
   return c;
 }
 function plant98UpperCanvas() { // the cladding all the way up to the roof
+  { const ph = PHOTO.plant98UpperCanvas(); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(1995);
   ribs(g, 0, W, 0, H, [100, 106, 110]);
   g.fillStyle = 'rgba(50,54,56,.55)'; g.fillRect(0, H - 4, W, 4); // the panel lap
@@ -829,6 +924,7 @@ function plant98UpperCanvas() { // the cladding all the way up to the roof
   return c;
 }
 function plant98FloorCanvas(kind) { // sealed concrete: pale, a soft gloss, trowel swirls, tyre marks
+  { const ph = PHOTO.plant98FloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1996 + kind * 7);
   if (!paintPhoto(g, 'hangar_concrete_floor', 0, 0, S, S, { light: 1.35 })) { // (CC0 photo)
     g.fillStyle = '#8e908c'; g.fillRect(0, 0, S, S);
@@ -849,6 +945,7 @@ function plant98FloorCanvas(kind) { // sealed concrete: pale, a soft gloss, trow
   return c;
 }
 function plant98CeilCanvas() { // a galvanised trapezoidal deck, seen from below
+  { const ph = PHOTO.plant98CeilCanvas(); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1997);
   for (let x = 0; x < S; x += 32) {
     const gr = g.createLinearGradient(x, 0, x + 32, 0);
@@ -861,6 +958,7 @@ function plant98CeilCanvas() { // a galvanised trapezoidal deck, seen from below
 }
 
 function freezeCeilCanvas() {
+  { const ph = PHOTO.freezeCeilCanvas(); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(877);
   for (let x = 0; x < S; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, '#5c646a'); gr.addColorStop(0.5, '#8a949a'); gr.addColorStop(1, '#4a5258'); g.fillStyle = gr; g.fillRect(x, 0, 16, S); } // corrugated
   blotches(g, S, S, 70, 6, 30, '240,245,255', 0.4, rng);
@@ -884,6 +982,7 @@ function damask(g, x0, y0, w, h, ink) {
   g.restore();
 }
 function mgmtWallCanvas(gore) {
+  { const ph = PHOTO.mgmtWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(1201 + gore * 9);
   const rail = 30, dado = 196; // the picture rail near the top; the panelling from the dado down
   g.fillStyle = '#6e6650'; g.fillRect(0, 0, W, dado);
@@ -911,6 +1010,7 @@ function mgmtWallCanvas(gore) {
   return c;
 }
 function mgmtFloorCanvas(kind) { // herringbone parquet, oak blocks gone dark with polish and dirt, scuffed pale where people walked
+  { const ph = PHOTO.mgmtFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1221 + kind * 5);
   g.fillStyle = '#2a1a0e'; g.fillRect(0, 0, S, S);
   const L = 64, Wd = 16; // a block: 64 x 16, laid at 45 degrees, alternate rows the other way
@@ -936,6 +1036,7 @@ function mgmtFloorCanvas(kind) { // herringbone parquet, oak blocks gone dark wi
 }
 // the coffered ceiling: deep squares of moulded plaster, water-stained, one or two with the plaster down
 function mgmtCeilCanvas() {
+  { const ph = PHOTO.mgmtCeilCanvas(); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1251);
   g.fillStyle = '#8a8270'; g.fillRect(0, 0, S, S);
   for (let y = 0; y < S; y += 128) for (let x = 0; x < S; x += 128) {
@@ -952,6 +1053,7 @@ function mgmtCeilCanvas() {
 }
 // B10 below, the boiler room: brick painted bottle green to the waist and limewashed above, sweating, flaking
 function boilerWallCanvas(gore) {
+  { const ph = PHOTO.boilerWallCanvas(gore); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(1301 + gore * 11);
   const band = 220;
   const photo = paintPhoto(g, 'painted_worn_brick', 0, 0, W, band, { light: 0.92 }) && paintPhoto(g, 'painted_worn_brick', 0, band, W, H - band, { light: 0.55, tint: 0.85, rgb: '40,90,55' }); // (CC0 photo)
@@ -976,6 +1078,7 @@ function boilerWallCanvas(gore) {
   return c;
 }
 function boilerFloorCanvas(kind) { // wet concrete, a drain in the fall of it, rust rings where things stood
+  { const ph = PHOTO.boilerFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1321 + kind * 7);
   g.fillStyle = '#4a4a44'; g.fillRect(0, 0, S, S);
   paintPhoto(g, 'concrete_floor_damaged_01', 0, 0, S, S, { light: 0.85 }); // (CC0 photo)
@@ -989,6 +1092,7 @@ function boilerFloorCanvas(kind) { // wet concrete, a drain in the fall of it, r
   return c;
 }
 function boilerCeilCanvas() { // cast concrete, the shuttering boards printed in it, black with damp
+  { const ph = PHOTO.boilerCeilCanvas(); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1341);
   g.fillStyle = '#4e4c46'; g.fillRect(0, 0, S, S);
   for (let y = 0; y < S; y += 32) { g.fillStyle = 'rgba(20,20,16,.35)'; g.fillRect(0, y, S, 2); for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(30,28,24,${rng() * 0.2})`; g.fillRect(rng() * S, y + rng() * 30, 20 + rng() * 60, 1); } }
@@ -998,6 +1102,7 @@ function boilerCeilCanvas() { // cast concrete, the shuttering boards printed in
 }
 // the stairwells between B10's storeys: painted block, grey to the handrail, a red line round at waist height
 function stairWallCanvas() {
+  { const ph = PHOTO.stairWallCanvas(); if (ph) return ph; }
   const W = 256, H = 384, { c, g } = hq(W, H), rng = makeRng(1361);
   g.fillStyle = '#8c8c86'; g.fillRect(0, 0, W, H);
   for (let y = 0, row = 0; y < H; y += 32, row++) { const off = row % 2 ? 32 : 0; g.fillStyle = 'rgba(40,40,36,.3)'; g.fillRect(0, y, W, 3); for (let x = -off; x < W; x += 64) g.fillRect(x, y, 3, 32); }
@@ -1011,6 +1116,7 @@ function stairWallCanvas() {
 // B10's work areas each have their own floor: the kill line's drain grating, the boning room's red quarry tiles,
 // the pens' muck and straw, diamond plate where the trucks and pallets go
 function sectionFloorCanvas(kind) {
+  { const ph = PHOTO.sectionFloorCanvas(kind); if (ph) return ph; }
   const S = 256, { c, g } = hq(S, S), rng = makeRng(1401 + kind * 13);
   if (kind === 1) { // steel bar grating over a black channel, blood in the bars
     g.fillStyle = '#0c0a0a'; g.fillRect(0, 0, S, S);
