@@ -1,5 +1,5 @@
-// The farmhouse (B6, and the storey he has made his own on B10): a house, grown inside the
-// factory. Nothing in it is explained, and nobody in it is named (owner: subtle nods to OFFAL 0 only). And the changing room upstairs of it all, where the night shift hangs up its clothes.
+// The works canteen (B6, and the staff rooms over B10): where the shift eats, sleeps and keeps its food. And the changing room
+// upstairs of it all. Nothing here is explained, and nobody is named (owner: it's a factory; subtle nods to OFFAL 0 only).
 // Scanned furniture (assets/CREDITS.md); what is written on the walls is written here.
 import * as THREE from 'three';
 import { model } from './assets.js';
@@ -17,7 +17,7 @@ const piece = (n, size, o) => model(n, size, o) || G();
 const std = (o) => new THREE.MeshStandardMaterial(o);
 function M(mats) {
   return (mats.farm ||= THREE.ownRandom(() => ({
-    glaze: std({ color: 0x3a2012, roughness: 0.16, envMapIntensity: 1.6 }), wax: std({ color: 0x6a1a12, roughness: 0.55 }), glass: std({ color: 0x8a9a88, roughness: 0.08, transparent: true, opacity: 0.34, envMapIntensity: 2, depthWrite: false }), brine: std({ color: 0x5a3018, roughness: 0.2 }), brine2: std({ color: 0x4a1210, roughness: 0.2 }), tin: std({ color: 0x6a6660, metalness: 0.8, roughness: 0.5 }),
+    glaze: std({ color: 0x3a2012, roughness: 0.16, envMapIntensity: 1.6 }), chimney: std({ color: 0xffd9a0, roughness: 0.05, transparent: true, opacity: 0.16, envMapIntensity: 1.5, depthWrite: false }), wax: std({ color: 0x6a1a12, roughness: 0.55 }), glass: std({ color: 0x8a9a88, roughness: 0.08, transparent: true, opacity: 0.34, envMapIntensity: 2, depthWrite: false }), brine: std({ color: 0x5a3018, roughness: 0.2 }), brine2: std({ color: 0x4a1210, roughness: 0.2 }), tin: std({ color: 0x6a6660, metalness: 0.8, roughness: 0.5 }),
     china: std({ color: 0xb8b0a0, roughness: 0.25 }), linen: std({ color: 0x8a8272, roughness: 0.95, side: THREE.DoubleSide }), hay: std({ color: 0x8a7038, roughness: 1 }), flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb060).multiplyScalar(6) }), board: std({ color: 0x4a3c2c, roughness: 0.9 }), cord: std({ color: 0x7a6440, roughness: 1 }), iron: std({ color: 0x2a2826, metalness: 0.8, roughness: 0.55 }),
   })));
 }
@@ -50,7 +50,11 @@ export function jarShelf(mats, rng, gap = false) {
   return g;
 }
 export const drawers = (mats) => { const g = G(); g.add(at(piece('vintage_wooden_drawer_01', { w: 1.25, h: 0.92, d: 0.58 }, { tint: 0x3e2e20 }), 0, 0, 0.3)); return g; };
-export function lampOil(mats, lit = true) { const g = G(), m = M(mats); g.add(piece('vintage_oil_lamp', { h: 0.5 }, { uniform: true, cast: false })); if (lit) g.add(at(mesh(geo('fl', () => new THREE.SphereGeometry(0.012, 8, 6)), m.flame, false), 0, 0.31, 0)); return g; }
+export function lampOil(mats) { // a storm lantern: the scan's own glass and frame, with a flame put in it
+  const g = piece('Lantern_01', { h: 0.36 }, { uniform: true, cast: false }), m = M(mats);
+  for (const o of g.children) if (/glass/i.test(o.material.name || '')) { o.material = m.chimney; o.renderOrder = 2; }
+  const f = mesh(geo('fl', () => new THREE.SphereGeometry(0.012, 10, 8).scale(1, 2.1, 1)), m.flame, false); f.castShadow = f.receiveShadow = false; g.add(at(f, 0, 0.155, 0)); return g;
+}
 
 // the table, laid for four
 export function laidTable(mats, rng, len) {
@@ -65,31 +69,40 @@ export function laidTable(mats, rng, len) {
   g.add(at(piece('ceramic_pot', { h: 0.26 }, { uniform: true }), len * 0.14, 0.78, 0.02, 0.4)); g.add(at(piece('jug_01', { h: 0.2 }, { uniform: true }), len * 0.02, 0.78, -0.12, 2));
   return g;
 }
+// a plain table with a bench down each side, and what was left on it
+export function messTable(mats, rng) {
+  const g = G(), m = M(mats); g.add(at(piece('wooden_table_02', { w: 1.75, h: 0.76, d: 0.72 }, { tint: 0x4c443a }), 0, 0, 0)); for (const z of [-0.55, 0.55]) { const b = bench(mats); g.add(at(b, 0, 0, z, (rng() - 0.5) * 0.06)); }
+  for (let i = 0; i < 3; i++) if (rng() < 0.75) { const t = mesh(box(0.36, 0.016, 0.27), m.tin, false); g.add(at(t, -0.55 + i * 0.5 + rng() * 0.1, 0.77, (rng() < 0.5 ? -1 : 1) * 0.17, (rng() - 0.5) * 0.5)); } return g;
+}
+// the counter it's served from: steel, five wells, a glass front. Nobody has washed it, and the wells are full
+export function servery(mats, rng) {
+  const g = G(), m = M(mats), st = mats.steel; g.add(at(mesh(box(1.9, 0.86, 0.62), m.iron), 0, 0.43, 0.42)); g.add(at(mesh(box(1.96, 0.04, 0.72), st), 0, 0.88, 0.42));
+  const less = THREE.gore && THREE.gore.less; for (let i = 0; i < 4; i++) { const x = -0.69 + i * 0.46; g.add(at(mesh(box(0.4, 0.012, 0.44), m.iron, false), x, 0.903, 0.4)); g.add(at(mesh(box(0.36, 0.01, 0.4), i % 2 ? m.brine2 : m.brine, false), x, 0.908, 0.4)); if (!less) for (let k = 0; k < 2; k++) { const c = goreAt(mats, ['guts1', 'chunk0', 'liver', 'chunk2', 'kidney', 'lung', 'stomach', 'chunk3'][(i * 2 + k + ((rng() * 3) | 0)) % 8], 0.62); if (c) g.add(at(c, x + (k - 0.5) * 0.15, 0.925, 0.4 + (rng() - 0.5) * 0.15, rng() * 6)); } }
+  g.add(at(mesh(box(1.9, 0.3, 0.008), m.glass, false), 0, 1.14, 0.74)); for (const x of [-0.94, 0.94]) g.add(at(mesh(box(0.025, 0.48, 0.025), st), x, 1.12, 0.74)); g.add(at(mesh(box(1.9, 0.03, 0.3), st), 0, 1.36, 0.62));
+  g.add(at(piece('ceramic_pot', { h: 0.28 }, { uniform: true }), 0.6, 1.375, 0.6, rng() * 6)); g.add(at(piece('jug_01', { h: 0.2 }, { uniform: true }), -0.4, 1.375, 0.6, rng() * 6)); return g;
+}
 // her chair: it has just been got up from (rocks: moved by mother.js)
 export function rocker(mats) { const g = G(), r = G(); r.add(at(piece('Rockingchair_01', { h: 1.05 }, { uniform: true, tint: 0x4a3222 }), 0, 0, 0)); g.add(r); g.userData.rock = r; return g; }
-export const sofa = () => { const g = G(); g.add(at(piece('sofa_02', { w: 1.75 }, { uniform: true }), 0, 0, 0.42)); return g; };
-export const clock = () => { const g = G(); g.add(at(piece('mantel_clock_01', { w: 0.42 }, { uniform: true }), 0, 0, 0.14)); return g; };
 export function range(mats) { // the stove she cooked on
   const g = G(), m = M(mats); g.add(at(piece('barrel_stove', { h: 0.86 }, { uniform: true }), 0, 0, 0.42)); g.add(at(mesh(geo('flue', () => new THREE.CylinderGeometry(0.075, 0.075, 2.2, 12)), m.iron), 0, 1.92, 0.3)); g.add(at(piece('ceramic_pot', { h: 0.3 }, { uniform: true }), 0.05, 0.86, 0.42)); return g;
 }
-export function kidBed(mats) {
-  const g = G(), m = M(mats), f = piece('old_bed_frame', { w: 0.9, d: 1.9 }); g.add(f); g.add(at(mesh(box(0.8, 0.13, 1.76), m.linen), 0, 0.53, 0.01)); const q = mesh(box(0.84, 0.05, 1.05), surfaceCloth(mats)); g.add(at(q, 0.02, 0.61, 0.34, 0.03)); g.add(at(mesh(box(0.5, 0.09, 0.3), m.linen), 0, 0.63, -0.68, 0.06));
+export const scrawl = (s, w = 1.7, col = 'rgba(70,8,6,.92)', size = 0.62) => writing(w, 0.34, (c, W, H) => { const n = Math.min(H * size, (W * 1.65) / s.length); hand(c, s, W * 0.03, H * 0.66, n, col, -0.015); }, 300);
+// straw, pressed and tied: a lumpy block, two turns of twine, and the ends sticking out of it
+const strawTex = () => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#4a3a1c'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 5200; i++) { const x = Math.random() * 512, y = Math.random() * 512, l = 14 + Math.random() * 46, a = (Math.random() - 0.5) * 0.7, v = 60 + Math.random() * 105; g.strokeStyle = `rgb(${v},${v * 0.8},${v * 0.45})`; g.lineWidth = 0.8 + Math.random() * 1.6; for (const ox of [0, -512]) { g.beginPath(); g.moveTo(x + ox, y); g.lineTo(x + ox + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+const baleGeo = (k) => geo('bale' + k, () => {
+  const q = new THREE.BoxGeometry(1.05, 0.44, 0.5, 14, 6, 7), p = q.attributes.position, h = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7 + k * 9.1) * 43758.5; return v - Math.floor(v) - 0.5; };
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 0.035 * h(Math.round(x * 90), Math.round(y * 90), Math.round(z * 90)), tie = 1 - 0.07 * Math.exp(-(((Math.abs(x) - 0.27) / 0.05) ** 2)), e = 1 - 0.05 * (Math.abs(x) / 0.52) ** 6; p.setXYZ(i, x * (1 + n), y * tie * e + n, z * tie * e + n * 0.8); }
+  const u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 1.6 + k * 0.3, u.getY(i) * 0.8); q.computeVertexNormals(); return q;
+});
+const strayGeo = (k) => geo('stray' + k, () => { // loose stalks: thin crossed blades, one mesh
+  const P = [], N = []; for (let i = 0; i < 70; i++) { const s = Math.random() < 0.5 ? 1 : -1, end = Math.random() < 0.4, x = end ? s * 0.51 : (Math.random() - 0.5) * 1.0, z = end ? (Math.random() - 0.5) * 0.46 : s * 0.24, y = (Math.random() - 0.5) * 0.42, l = 0.05 + Math.random() * 0.12, dx = end ? s * l : (Math.random() - 0.5) * l, dz = end ? (Math.random() - 0.5) * l : s * l * 0.8, dy = (Math.random() - 0.6) * l, w = 0.0022; P.push(x, y - w, z, x, y + w, z, x + dx, y + dy, z + dz); for (let j = 0; j < 3; j++) N.push(0, 1, 0); }
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); return q;
+});
+export function bale(mats, rng) {
+  const g = G(), m = M(mats), n = 1 + rng() * 2.4; m.straw ||= THREE.ownRandom(() => std({ map: strawTex(), roughness: 1 })); m.stalk ||= std({ color: 0x8a7444, roughness: 1, side: THREE.DoubleSide });
+  for (let i = 0; i < n; i++) { const b = G(), k = i % 3; b.add(mesh(baleGeo(k), m.straw)); THREE.ownRandom(() => b.add(mesh(strayGeo(k), m.stalk, false))); for (const x of [-0.27, 0.27]) b.add(at(mesh(box(0.008, 0.425, 0.482), m.cord, false), x, 0, 0)); g.add(at(b, (rng() - 0.5) * 0.12, 0.22 + i * 0.43, (rng() - 0.5) * 0.1, (rng() - 0.5) * 0.25)); }
   return g;
 }
-const surfaceCloth = (mats) => (mats.quilt ||= std({ color: 0x5a4030, roughness: 1 }));
-// pencil marks on the wall, two columns. One stops. The other doesn't
-export function heightChart() {
-  return writing(0.62, 2.9, (c, w, h) => {
-    const y = (m) => h - (m / 2.9) * h, ln = (m, x, l, s, a = 0.8) => { c.strokeStyle = `rgba(22,18,14,${a})`; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y(m)); c.lineTo(x + l, y(m) + (Math.sin(m * 40) * 3)); c.stroke(); if (s) hand(c, s, x + 6, y(m) - 7, 24, `rgba(22,18,14,${a})`, -0.03); };
-    [[1.02, ''], [1.14, ''], [1.25, ''], [1.38, ''], [1.52, ''], [1.6, '']].forEach(([m, s]) => ln(m, w * 0.06, w * 0.36, s)); 
-    [[0.98, ''], [1.1, ''], [1.21, ''], [1.33, ''], [1.49, ''], [1.58, ''], [1.8, '']].forEach(([m, s]) => ln(m, w * 0.55, w * 0.34, s));
-    [1.96, 2.04, 2.11, 2.17, 2.22, 2.27, 2.31, 2.35, 2.39, 2.43, 2.47, 2.51, 2.55, 2.59, 2.63, 2.67, 2.71, 2.75, 2.79, 2.83].forEach((m, i) => { c.strokeStyle = `rgba(${70 + i * 3},10,8,.9)`; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.5, y(m) + Math.sin(i * 9) * 4); c.lineTo(w * (0.92 + Math.sin(i * 5) * 0.05), y(m)); c.stroke(); }); hand(c, '', w * 0.3, y(2.02), 34, 'rgba(92,10,8,.95)', -0.08);
-  });
-}
-export const scrawl = (s, w = 1.7, col = 'rgba(70,8,6,.92)', size = 0.62) => writing(w, 0.34, (c, W, H) => { const n = Math.min(H * size, (W * 1.65) / s.length); hand(c, s, W * 0.03, H * 0.66, n, col, -0.015); }, 300);
-export function bale(mats, rng) { const g = G(), m = surface('s3', 'f'); for (let i = 0; i < 1 + rng() * 2.4; i++) g.add(at(mesh(box(1.05, 0.44, 0.5), m), (rng() - 0.5) * 0.12, 0.22 + i * 0.44, (rng() - 0.5) * 0.1, (rng() - 0.5) * 0.25)); return g; }
-export const bull = () => { const g = G(); g.add(at(piece('bull_head', { h: 0.8 }, { uniform: true }), 0, 1.45, 0.24)); return g; };
-
 // ---------- the changing room ----------
 // the shift before yours hung these up. Nobody has been back for them
 export function suitOnHook(mats, rng) {

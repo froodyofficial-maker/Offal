@@ -37,8 +37,8 @@ const STORY = [
     size: 44, rooms: 14, tags: 5, hunters: 1, puzzles: ['sluices'] },
   { name: 'EVISCERATION', quote: 'Everything that is inside comes out here. He has started listening for you.', lamp: 0xff8070, fog: 0x070000,
     size: 46, rooms: 14, tags: 5, hunters: 2, puzzles: ['fuses', 'keypad'] },
-  { name: 'THE HOUSE', quote: 'There is a front door down here, and a light on behind it. He won’t go in. Somebody is humming.', lamp: 0xffc890, fog: 0x060402, theme: 'offices',
-    size: 48, rooms: 15, tags: 5, hunters: 2, puzzles: ['keycard'], mother: true, deadLamps: 0.42 }, // (the theme key is an old name: this is the farm. mother.js)
+  { name: 'THE CANTEEN', quote: 'Hot meals, every shift, at three. He won’t eat down here. Somebody in the kitchen is humming.', lamp: 0xffc890, fog: 0x060402, theme: 'offices',
+    size: 48, rooms: 15, tags: 5, hunters: 2, puzzles: ['keycard'], mother: true, deadLamps: 0.24 }, // (the theme key is an old name: this is the works canteen. mother.js)
   { name: 'THE PROCESSING LINE', quote: 'The belts stopped in 1998. Nobody told the meat.', lamp: 0xffcf90, fog: 0x070403, theme: 'processing',
     size: 50, rooms: 14, tags: 6, hunters: 2, puzzles: ['scale', 'keypad'] },
   { name: 'DEEP FREEZE', quote: 'Minus twenty. The meat is racked to the ceiling, and some of it is wrapped like people.', lamp: 0xd8ecff, fog: 0x0c1014, theme: 'freezer',
@@ -66,7 +66,7 @@ const DEEP_QUOTES = [
 export const THEMES = {
   plant: { tint: [1, 1, 1] },
   morgue: { tint: [0.9, 1.0, 1.06], lamp: 0xe8f2ff, fog: 0x050608, label: 'HOSPITAL WING' },
-  offices: { tint: [1.05, 0.98, 0.86], lamp: 0xffc890, fog: 0x060402, label: 'THE HOUSE' },
+  offices: { tint: [1.05, 0.98, 0.86], lamp: 0xffc890, fog: 0x060402, label: 'THE CANTEEN' },
   sewer: { tint: [0.95, 1.0, 0.86], lamp: 0xe8e0b0, fog: 0x040504, fogBoost: 0.008, label: 'THE DRAINS' },
   freezer: { tint: [0.84, 0.95, 1.14], lamp: 0xd8ecff, fog: 0x0c1014, fogBoost: 0.015, label: 'DEEP FREEZE' },
   processing: { tint: [1.06, 0.98, 0.86], lamp: 0xffcf90, fog: 0x070403, label: 'PROCESSING LINE' },

@@ -4,6 +4,7 @@
 // A dead body is worked out once in its pose and becomes a plain mesh (freeze): it costs nothing per frame and welds
 // with the rest of the floor.
 import * as THREE from 'three';
+import { small } from './surf.js';
 import { GLTFLoader } from '../../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 import { patchFlesh } from './flesh.js';
 
@@ -21,7 +22,7 @@ export function loadBodies() {
     g.scene.traverse((o) => { if (o.isMesh) { const q = o.geometry; q.userData.shared = true; q.setAttribute('normal', plain(q.attributes.normal)); if (q.attributes._fist) fistMorph(q); ART.geo[f === 'gore' || f === 'carcass' ? o.name : f + '.' + o.name] = q; } });
     if (ART.info[f].joints) ART.info[f].inv = ART.info[f].bind.map((m) => new THREE.Matrix4().fromArray(m).invert());
   }, (e) => globalThis.console.warn('art', f, e)));
-  for (const n of TEXTURES) jobs.push(T.loadAsync(url(`art/${n}.webp`)).then((t) => {
+  for (const n of TEXTURES) jobs.push(T.loadAsync(url(`art/${n}.webp`)).then(async (t) => { t.image = await small(t.image);
     t.flipY = false; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (n.endsWith('_c')) t.colorSpace = THREE.SRGBColorSpace; t.userData.floorOnly = false; ART.tex[n] = t;
   }, () => globalThis.console.warn('art', n)));
   return Promise.all(jobs).then(() => { for (const n of Object.keys(ART.geo)) if (ART.geo[n + '_lo'] && !n.startsWith('man.')) LOWER.set(ART.geo[n], ART.geo[n + '_lo']); });

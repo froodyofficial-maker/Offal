@@ -1,4 +1,4 @@
-// The woman in the house on B6 (never named in the game). He won't set foot in it. She can't see for her hair; she walks the rooms humming a tune, and while she hums she can't hear you. When she stops in the middle of it she
+// The canteen cook on B6 (never named in the game). He won't set foot in there. She can't see for her hair; she walks the rooms humming a tune, and while she hums she can't hear you. When she stops in the middle of it she
 // is listening. Then: don't move. Or hum her the rest of it (H; or, with the microphone on, hum it yourself).
 import * as THREE from 'three';
 import { findPathNav, lineOfSight } from './level.js';
@@ -48,7 +48,7 @@ export class Mother {
     this.body = motherBody(mats); this.obj = this.body.root; this.obj.position.copy(pos); this.hum = new Hum(world.audio); this.mine = new Hum(world.audio, true); this.voice = world.audio.monsterVoice();
   }
   dispose() { this.hum.stop(); this.mine.stop(); this.voice.stop(); }
-  setState(s) { if (s === 'locker' || this.state === s) return; this.state = s; this.stateT = 0; this.path = null; this.pathT = 0; } // (she doesn't open wardrobes: the boys always hid in there)
+  setState(s) { if (s === 'locker' || this.state === s) return; this.state = s; this.stateT = 0; this.path = null; this.pathT = 0; } // (she never thinks to look in the lockers)
   stun(secs) { this.setState('stunned'); this.stunFor = Math.min(6, secs); this.w.audio.shriek(this.pos); }
   hear(n) { if (this.w.dev && this.w.dev.ghost) return; if (this.state === 'listen' && this.stateT > 0.7 && this.pos.distanceTo(n.pos) < Math.max(5, n.radius)) this.moved += 1; else if (this.state === 'patrol' && n.loud && this.pos.distanceTo(n.pos) < Math.min(26, n.radius)) this.until = Math.min(this.until, this.stateT + 0.6); }
   pathTo(p) { this.path = findPathNav(this.w.L, this.w.B, this.pos.x, this.pos.z, p.x, p.z); this.pathT = 0; }

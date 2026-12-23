@@ -15,7 +15,7 @@ import { Mother } from './mother.js';
 import { Busy } from './busy.js';
 import { Shard } from './shard.js';
 import { mic } from './mic.js';
-import { detectTier, resolveGfx, applyGfx, renderScale, DynRes, PRESETS, OPTS, LOAD_TIME } from './gfx.js';
+import { detectTier, resolveGfx, applyGfx, renderScale, DynRes, Refresh, PRESETS, OPTS, LOAD_TIME } from './gfx.js';
 import { makeLayout, buildLevel, lineOfSight, toTile, findPath, collide, regionAt, crossPortal, STOREY_X, groundAt } from './level.js';
 import { dropMesh } from './drops.js';
 import { Puzzles, PARTS } from './puzzles.js';
@@ -85,7 +85,7 @@ const GPU = detectTier(renderer, TOUCH);
 { const q = new URLSearchParams(window.location.search).get('gfx'); if (PRESETS[q]) save.settings.gfx = q; }
 let GFX = resolveGfx(save.settings, GPU.tier);
 // dynamic resolution (remastered): ?dyn=0 turns it off for testing
-const dynres = new DynRes();
+const dynres = new DynRes(), refresh = new Refresh();
 const NO_DYN = new URLSearchParams(window.location.search).get('dyn') === '0';
 const LOADED = { ...GFX }; // texture quality, anisotropy and model detail as painted for this run
 if (REMASTER) configureTextures({ k: [1, 1, 2, 3][GFX.texQ] || 2, pbr: true, aniso: Math.min(GFX.aniso, renderer.capabilities.getMaxAnisotropy()) });
@@ -2004,7 +2004,7 @@ function carried() {
   for (const p of G.puzzles ? G.puzzles.list : []) {
     if (p.kind === 'fuses' && p.carry) out.push({ id: 'fuse', k: 'fuse', name: 'FUSES', n: p.carry });
     if (p.kind === 'scale' && p.carry.length) out.push({ id: 'meat', k: 'meat', name: 'MEAT', n: p.carry.length, sub: p.carry.map((c) => c.w).join('+') + ' KG' });
-    if (p.kind === 'keycard' && p.found) out.push({ id: 'card', k: 'key', name: 'PANTRY KEY' });
+    if (p.kind === 'keycard' && p.found) out.push({ id: 'card', k: 'key', name: 'STORES KEY' });
     if (p.kind === 'meatkey' && p.found) out.push({ id: 'key', k: 'cage', name: 'CAGE KEY' });
     if (p.kind === 'parts' && p.hand) out.push({ id: { wheel: 'wheel', cutters: 'cutters' }[p.hand.id] || 'key', k: 'part', name: PARTS[p.hand.id].name }); // (B10: one thing in your hands)
     if (p.kind === 'hooks' && p.carry && !p.done) out.push({ id: 'crank', k: 'crank', name: 'CRANK HANDLE' });
@@ -2466,8 +2466,10 @@ function frame(now) {
   countFrame(now);
   renderer.info.reset();
   const dt = Math.min(0.05, (now - last) / 1000);
-  // dynamic resolution follows how long frames take while you play (the frame cap, or 60 fps)
-  if (dynres.on && G.state === 'play' && dynres.update(now - last, 1000 / Math.min(save.settings.fps || 60, 60))) resize();
+  // dynamic resolution follows how long frames take while you play: the frame cap if there is one, else the screen's own
+  // rate up to 150 on a desktop. Above 60 it only gives up a quarter of the picture for it; below 60, half
+  if (G.state === 'menu') refresh.tick(now - last);
+  if (dynres.on && G.state === 'play') { const want = Math.min(save.settings.fps || 999, TOUCH ? 60 : Math.max(60, Math.min(150, refresh.hz))), slow = dynres.ema > 17.5; if (dynres.update(now - last, 1000 / want, slow ? 0.5 : 0.75)) resize(); }
   last = now;
   T += dt;
   post.u.time.value = T;

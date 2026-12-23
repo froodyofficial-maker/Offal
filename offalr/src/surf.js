@@ -9,12 +9,15 @@ const url = (f) => (globalThis.OFFAL_ASSETS && globalThis.OFFAL_ASSETS[f]) || 'a
 const tex = new Map(), pending = new Set();
 let aniso = 8;
 export const setSurfAniso = (n) => { aniso = n; };
+// phones: every picture at half size (a quarter of the memory; they can't show the rest anyway)
+export const PHONE = !!globalThis.OFFAL_ANDROID || (!!globalThis.matchMedia && globalThis.matchMedia('(pointer: coarse)').matches);
+export const small = (im) => (PHONE && im.width > 512 ? globalThis.createImageBitmap(im, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: im.width >> 1, resizeHeight: im.height >> 1, resizeQuality: 'high' }) : im);
 export function surfTex(name) {
   if (tex.has(name)) return tex.get(name);
   const t = new THREE.Texture(); tex.set(name, t);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.flipY = false; t.userData.floorOnly = false; if (name.endsWith('_c')) t.colorSpace = THREE.SRGBColorSpace;
   const job = globalThis.fetch(url(`surf/${name}.webp`)).then((r) => r.blob()).then((b) => globalThis.createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
-    .then((im) => { t.image = im; t.needsUpdate = true; }, (e) => globalThis.console.warn('surf', name, e)).then(() => pending.delete(job));
+    .then(small).then((im) => { t.image = im; t.needsUpdate = true; }, (e) => globalThis.console.warn('surf', name, e)).then(() => pending.delete(job));
   pending.add(job); return t;
 }
 export const surfReady = () => Promise.all([...pending]);
@@ -51,9 +54,9 @@ export function bloodFilm(name, floor = false) {
 const SETS = {
   plant: [['plant0', 'plant1', 'plant2'], 'fplant', 'cplant'], morgue: [['ward'], 'fward', 'cward'], sewer: [['sewer'], 'fsewer', 'csewer'], processing: [['factory'], 'ffactory', 'cfactory'],
   freezer: [['freezer'], 'ffreezer', 'cfreezer'], smokehouse: [['smoke'], 'fsmoke', 'csmoke'], plant98: [['hall'], 'fhall', 'chall', 'hallup'], boiler: [['boiler'], 'fboiler', 'cboiler'], hiring: [['clock'], 'fclock', 'cclock'],
-  farm: [['farm0', 'farm1', 'farm2', 'cellar'], 'ffarm', 'cfarm'], kitchen: [['farm2'], 'fkitchen', 'cfarm'], cellar: [['cellar'], 'fcellar', 'csmoke'],
+  canteen: [['clock', 'plant0', 'factory', 'smoke'], 'fclock', 'cclock'], kitchen: [['farm2'], 'fkitchen', 'cfarm'], cellar: [['cellar'], 'fcellar', 'csmoke'],
 };
-SETS.offices = SETS.mgmt = SETS.farm;
+SETS.offices = SETS.mgmt = SETS.canteen;
 export function surfSet(theme) {
   const S = SETS[theme] || SETS.plant, st = S[0].map((n) => surface(n)), f = surface(S[1], 'f');
   return { surf: true, styles: st, walls: [st[0], st[0], st[0], st[0]], floors: [f, f, f, f], ceil: surface(S[2], 'c'), upper: S[3] ? surface(S[3]) : null };

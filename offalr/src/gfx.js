@@ -54,13 +54,19 @@ export function renderScale(o, bufH) {
 }
 
 // dynamic resolution: when frames run long, draw fewer pixels (down to half), and give them back when there is room
+// the screen's own rate, read off the menu's frames (they're cheap, so they come as fast as the screen does)
+export class Refresh {
+  constructor() { this.a = []; this.hz = 60; }
+  tick(ms) { if (ms < 3 || ms > 40) return; this.a.push(ms); if (this.a.length >= 90) { const q = this.a.sort((x, y) => x - y)[45]; this.hz = Math.max(this.hz, Math.round(1000 / q)); this.a.length = 0; } }
+}
 export class DynRes {
   constructor() { this.k = 1; this.ema = 16.7; this.t = 0; this.on = true; }
   // ms: this frame's interval; target: the frame time wanted. Returns true when the scale changed
-  update(ms, target) {
+  // floor: the softest picture it may go down to (chasing 150 isn't worth mush; staying at 60 is)
+  update(ms, target, floor = 0.5) {
     if (!this.on) { const c = this.k !== 1; this.k = 1; return c; }
     // a one-off long frame (a load, a hitch, the tab coming back) says nothing about how heavy the picture is: skipped
-    if (ms > target * 3) return false;
+    if (ms > Math.max(50, target * 3)) return false;
     this.ema += (ms - this.ema) * 0.05;
     this.t += ms;
     if (this.t < 1200) return false;
@@ -68,7 +74,7 @@ export class DynRes {
     const old = this.k;
     // down only when it's really running slow; back up whenever it keeps time (with vsync a frame can't come in under
     // the target, so waiting for spare time would leave the picture soft for good)
-    if (this.ema > target * 1.25) this.k = Math.max(0.5, this.k - (this.ema > target * 1.6 ? 0.15 : 0.08));
+    if (this.ema > target * 1.25) this.k = Math.max(Math.min(floor, this.k), this.k - (this.ema > target * 1.6 ? 0.15 : 0.08));
     else if (this.ema < target * 1.08) this.k = Math.min(1, this.k + 0.1);
     return this.k !== old;
   }

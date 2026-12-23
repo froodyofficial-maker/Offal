@@ -866,11 +866,11 @@ class Sluices {
 
 // ---------- administration: a manager's keycard, in one of the managers' desks ----------
 const DESK_JUNK = [
-  'Tablecloths, ironed and folded. Every one has the same stain.',
-  'Two school caps, a big one and a small one.',
+  'Tea towels, ironed and folded. Every one has the same stain.',
+  'Meal tickets, hundreds of them. None of them have been punched.',
   'A box of teeth, sorted by size.',
   'Aprons. The newest is still wet.',
-  'Birthday candles, burnt down to the same length.',
+  'Two school caps, a big one and a small one.',
   'Nothing but dust, and a clean ring in the dust where something used to stand.',
 ];
 class Keycard {
@@ -882,13 +882,13 @@ class Keycard {
     this.desks = [];
     const n = 5;
     for (let i = 0; i < n; i++) {
-      const t = B.takeTile(([x, y, ri]) => ['boys', 'parlour', 'dining', 'kitchen'].includes(G.L.rooms[ri].type) && !B.inWing(x, y)) || B.takeTile(([x, y]) => !B.inWing(x, y));
+      const t = B.takeWall(([x, y, , ri]) => ['dorm', 'mess', 'canteen', 'kitchen'].includes(G.L.rooms[ri] && G.L.rooms[ri].type) && !B.inWing(x, y)) || B.takeWall(([x, y]) => !B.inWing(x, y));
       if (!t) break;
-      const x = tileCenter(t[0]), z = tileCenter(t[1]);
+      const [dx, dy] = t[2], x = tileCenter(t[0]) + dx * 0.68, z = tileCenter(t[1]) + dy * 0.68; // back to the wall
       const d = Farm.drawers(mats); d.children.forEach((c) => { c.position.z -= 0.3; });
-      const yaw = rng.pick([0, Math.PI / 2, Math.PI, -Math.PI / 2]);
-      add(d, x, z, yaw);
-      B.colliders.push({ x0: x - 0.8, z0: z - 0.8, x1: x + 0.8, z1: z + 0.8, hunters: true });
+      add(d, x, z, Math.atan2(-dx, -dy));
+      const hx = Math.abs(dy) * 0.64 + Math.abs(dx) * 0.31, hz = Math.abs(dx) * 0.64 + Math.abs(dy) * 0.31;
+      B.colliders.push({ x0: x - hx, z0: z - hz, x1: x + hx, z1: z + hz, hunters: true });
       this.desks.push({ obj: d, pos: new THREE.Vector3(x, 0.8, z), searched: false, has: false, junk: DESK_JUNK[i % DESK_JUNK.length] });
     }
     rng.pick(this.desks).has = true;
@@ -901,14 +901,14 @@ class Keycard {
       use: () => {
         d.searched = true;
         this.ctx.G.audio.clank(d.pos, 0.5);
-        if (d.has) { this.found = true; this.ctx.G.audio.pickup(); UI.message('A key on a ribbon, sewn into the lining of the drawer. PANTRY.', 5); }
+        if (d.has) { this.found = true; this.ctx.G.audio.pickup(); UI.message('A key on a ribbon, at the back of the drawer. STORES.', 5); }
         else UI.message(d.junk, 3.5);
       } }));
   }
   goals() { return this.found ? [] : this.desks.filter((d) => !d.searched).map((d) => d.pos); }
-  line() { return this.found ? 'PANTRY KEY ✓' : `DRAWERS ${this.desks.filter((d) => d.searched).length}/${this.desks.length}`; }
-  title() { return this.found ? 'THE KEY FITS THE LIFT' : 'FIND THE PANTRY KEY — SEARCH THE DRAWERS'; }
-  liftMsg() { return 'LOCKED — THE LOCK IS OFF A PANTRY DOOR'; }
+  line() { return this.found ? 'STORES KEY ✓' : `DRAWERS ${this.desks.filter((d) => d.searched).length}/${this.desks.length}`; }
+  title() { return this.found ? 'THE KEY FITS THE LIFT' : 'FIND THE STORES KEY — SEARCH THE DRAWERS'; }
+  liftMsg() { return 'LOCKED — IT NEEDS THE STORES KEY'; }
   solve() { this.load({ ...this.save(), found: true }); }
   save() { return { found: this.found, searched: this.desks.map((d) => d.searched), has: this.desks.findIndex((d) => d.has) }; }
   load(s) { this.found = s.found; s.searched.forEach((v, i) => { if (this.desks[i]) this.desks[i].searched = v; }); this.desks.forEach((d, i) => (d.has = i === s.has)); }

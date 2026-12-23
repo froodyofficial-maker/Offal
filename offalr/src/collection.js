@@ -27,7 +27,7 @@ export function keepsakeFor(drawId) {
 }
 
 export const CUTSCENE_INFO = {
-  mother: { name: 'Supper', text: 'A place laid for you at her table.' },
+  mother: { name: 'Supper', text: 'A place kept for you in the canteen.' },
   rope: { name: 'Burned', text: 'Set alight, cut loose, and shot.' },
   exit: { name: 'The Exit', text: 'A door marked EXIT, and a long way down.' },
   grinder: { name: 'The Grinder', text: 'Dragged by the ankle and fed in.' },

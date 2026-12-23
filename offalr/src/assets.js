@@ -9,7 +9,7 @@ export const MODELS = ['metal_office_desk', 'SchoolChair_01', 'wheelchair_01', '
   'hanging_industrial_lamp', 'bolt_cutters_01', 'old_bed_frame', 'tool_cart', 'potted_plant_02', 'wooden_table_02', 'wooden_ladder',
   'worn_metal_rack', 'old_drill_press', 'barrel_stove', 'wooden_military_crate', 'power_box_01', 'wooden_bucket_01',
   'old_military_compressor', 'caged_hanging_light', 'exterior_aircon_unit', 'brass_candleholders',
-  'vintage_wooden_drawer_01', 'Rockingchair_01', 'vintage_oil_lamp', 'mantel_clock_01', 'wooden_bookshelf_worn', 'bull_head', 'ceramic_pot', 'jug_01', 'sofa_02', 'painted_wooden_chair_01'];
+  'vintage_wooden_drawer_01', 'Rockingchair_01', 'wooden_bookshelf_worn', 'ceramic_pot', 'jug_01', 'Lantern_01', 'painted_wooden_chair_01'];
 export const PHOTOS = ['concrete_floor_damaged_01', 'rough_concrete', 'dirty_tiles', 'dark_brick_wall', 'damaged_concrete_floor',
   'dirty_carpet', 'decrepit_wallpaper', 'painted_worn_brick', 'hangar_concrete_floor', 'herringbone_parquet',
   'long_white_tiles', 'painted_concrete', 'old_linoleum_flooring_01', 'concrete_block_wall', 'red_brick', 'concrete_wall_004',
