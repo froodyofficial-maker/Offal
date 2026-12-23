@@ -37,7 +37,7 @@ const STORY = [
     size: 44, rooms: 14, tags: 5, hunters: 1, puzzles: ['sluices'] },
   { name: 'EVISCERATION', quote: 'Everything that is inside comes out here. He has started listening for you.', lamp: 0xff8070, fog: 0x070000,
     size: 46, rooms: 14, tags: 5, hunters: 2, puzzles: ['fuses', 'keypad'] },
-  { name: 'THE FARMHOUSE', quote: 'There is a front door down here. It’s the one from Route 9. He won’t go in. You can hear her humming.', lamp: 0xffc890, fog: 0x060402, theme: 'offices',
+  { name: 'THE HOUSE', quote: 'There is a front door down here, and a light on behind it. He won’t go in. Somebody is humming.', lamp: 0xffc890, fog: 0x060402, theme: 'offices',
     size: 48, rooms: 15, tags: 5, hunters: 2, puzzles: ['keycard'], mother: true, deadLamps: 0.42 }, // (the theme key is an old name: this is the farm. mother.js)
   { name: 'THE PROCESSING LINE', quote: 'The belts stopped in 1998. Nobody told the meat.', lamp: 0xffcf90, fog: 0x070403, theme: 'processing',
     size: 50, rooms: 14, tags: 6, hunters: 2, puzzles: ['scale', 'keypad'] },
@@ -53,7 +53,7 @@ const STORY = [
     pool: ['line', 'pens', 'packing', 'butcher', 'mincer', 'wash', 'racks', 'line', 'packing', 'pens', 'vats', 'mincer', 'butcher', 'wash', 'racks', 'line'] }, // (every work area a different job: the kill line, the pens, packing, boning, mincing, wash-down, the chill store)
 ];
 
-const DEEP = ['THE COLD ROOM', 'OFFAL PIT', 'BONE YARD', 'THE QUIET LINE', 'ROUTE 9', 'FURTHER DOWN', 'WHERE THE DRAINS GO'];
+const DEEP = ['THE COLD ROOM', 'OFFAL PIT', 'BONE YARD', 'THE QUIET LINE', 'HIS OFFICE', 'FURTHER DOWN', 'WHERE THE DRAINS GO'];
 const DEEP_QUOTES = [
   'There are no more floors on the plans.',
   'You can hear the line still running somewhere below.',
@@ -66,7 +66,7 @@ const DEEP_QUOTES = [
 export const THEMES = {
   plant: { tint: [1, 1, 1] },
   morgue: { tint: [0.9, 1.0, 1.06], lamp: 0xe8f2ff, fog: 0x050608, label: 'HOSPITAL WING' },
-  offices: { tint: [1.05, 0.98, 0.86], lamp: 0xffc890, fog: 0x060402, label: 'THE FARMHOUSE' },
+  offices: { tint: [1.05, 0.98, 0.86], lamp: 0xffc890, fog: 0x060402, label: 'THE HOUSE' },
   sewer: { tint: [0.95, 1.0, 0.86], lamp: 0xe8e0b0, fog: 0x040504, fogBoost: 0.008, label: 'THE DRAINS' },
   freezer: { tint: [0.84, 0.95, 1.14], lamp: 0xd8ecff, fog: 0x0c1014, fogBoost: 0.015, label: 'DEEP FREEZE' },
   processing: { tint: [1.06, 0.98, 0.86], lamp: 0xffcf90, fog: 0x070403, label: 'PROCESSING LINE' },

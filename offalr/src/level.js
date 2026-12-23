@@ -294,7 +294,7 @@ function storeys(c) {
   {
     const bx = X0 + 2 + rng.int(0, 8), A = stairwell(c, ua, 2, 0, 1), B = stairwell(c, bx, 2, -6, 1);
     set(ua, 6, true); set(bx + 2, 6, true);
-    c.stairs.push({ a: A, b: B, region: 1, ox: bx - ua, oz: 0, name: 'OFFICES' });
+    c.stairs.push({ a: A, b: B, region: 1, ox: bx - ua, oz: 0, name: 'UPSTAIRS' });
     hall(X0, X1, 7, 8); hall(X0, X1, 17, 18); hall(X0, X0 + 1, 9, 16); hall(X1 - 1, X1, 9, 16);
     const kinds = rng.shuffle(['boys', 'pantry', 'kitchen', 'parlour', 'dining', 'lockers', 'boys', 'parlour']); // upstairs he has built himself the house again
     if (bx - 2 >= X0 + 3) band(X0, bx - 2, 2, 4, null, 6, kinds, 1);
@@ -1006,7 +1006,7 @@ export function buildLevel(L, mats) {
         const dr = wallSpot(r); if (dr) onWall(Farm.drawers(mats), dr, 0.62, 1.3);
         const tb = inner.find(([x, y]) => canBlock(x, y));
         if (tb) { const [x, y] = tb, [cx, cz] = centerOf(x, y); add(P.butcherTable(mats, rng), cx, cz, rng() < 0.5 ? 0 : Math.PI / 2); oilAt(cx - 0.05, 0.93, cz + 0.05); collider(cx - 0.9, cz - 0.9, cx + 0.9, cz + 0.9); blockTile(x, y); }
-        const w = wallSpot(r); if (w) onWall(Farm.scrawl('WASH YOUR HANDS JOHN', 1.8, 'rgba(30,24,18,.8)'), w, 0, 1, false).position.y = 1.75;
+        const w = wallSpot(r); if (w) onWall(Farm.scrawl('WASH YOUR HANDS', 1.8, 'rgba(30,24,18,.8)'), w, 0, 1, false).position.y = 1.75;
         return true;
       }
       case 'dining': {
@@ -1028,10 +1028,10 @@ export function buildLevel(L, mats) {
         return true;
       }
       case 'boys': {
-        let n = 0; for (const who of ['EDDIE', 'JOHN']) { const sp = wallSpot(r, (x, y) => wallSides(x, y).length === 1 && canBlock(x, y)); if (!sp) break; const [x, y, [dx, dy]] = sp; blockTile(x, y); const ox = tileCenter(x) + dx * (TILE / 2 - 1.0), oz = tileCenter(y) + dy * (TILE / 2 - 1.0); add(Farm.kidBed(mats, who), ox, oz, Math.atan2(-dx, -dy)); collider(ox - (Math.abs(dy) * 0.48 + Math.abs(dx)), oz - (Math.abs(dx) * 0.48 + Math.abs(dy)), ox + (Math.abs(dy) * 0.48 + Math.abs(dx)), oz + (Math.abs(dx) * 0.48 + Math.abs(dy))); n++; }
+        let n = 0; for (let q = 0; q < 2; q++) { const sp = wallSpot(r, (x, y) => wallSides(x, y).length === 1 && canBlock(x, y)); if (!sp) break; const [x, y, [dx, dy]] = sp; blockTile(x, y); const ox = tileCenter(x) + dx * (TILE / 2 - 1.0), oz = tileCenter(y) + dy * (TILE / 2 - 1.0); add(Farm.kidBed(mats), ox, oz, Math.atan2(-dx, -dy)); collider(ox - (Math.abs(dy) * 0.48 + Math.abs(dx)), oz - (Math.abs(dx) * 0.48 + Math.abs(dy)), ox + (Math.abs(dy) * 0.48 + Math.abs(dx)), oz + (Math.abs(dx) * 0.48 + Math.abs(dy))); n++; }
         const fl = inner.find(([x, y]) => canBlock(x, y)); if (fl) { const [cx, cz] = centerOf(fl[0], fl[1]); oilAt(cx, 0, cz); used.add(fl[0] + ',' + fl[1]); } // stood on the floor between the beds
         const h = wallSpot(r); if (h) onWall(Farm.heightChart(), h, 0, 1, false).position.y = 1.47;
-        const w = wallSpot(r); if (w && n) onWall(Farm.scrawl('IF SHE STOPS HUM IT BACK - E', 1.8, 'rgba(26,20,14,.85)', 0.4), w, 0, 1, false).position.y = 0.72;
+        const w = wallSpot(r); if (w && n) onWall(Farm.scrawl('IF SHE STOPS HUM IT BACK', 1.8, 'rgba(26,20,14,.85)', 0.4), w, 0, 1, false).position.y = 0.72;
         return true;
       }
       case 'pantry': {
@@ -1044,7 +1044,6 @@ export function buildLevel(L, mats) {
         for (const [x, y] of spots.slice(0, Math.max(2, Math.floor((r.w * r.h) / 9)))) { if (!canBlock(x, y)) continue; const [cx, cz] = centerOf(x, y); blockTile(x, y); add(Farm.bale(mats, rng), cx, cz, rng() * 3); collider(cx - 0.6, cz - 0.6, cx + 0.6, cz + 0.6); }
         for (const [x, y] of inner.filter(([x, y]) => !used.has(x + ',' + y)).slice(0, 5)) { const [cx, cz] = centerOf(x, y), c = add(P.makeCarcass(mats, rng, rng() < 0.25), cx, cz, rng() * 6); c.position.y = WALL_H; out.swingers.push(c); used.add(x + ',' + y); collider(cx - 0.26, cz - 0.26, cx + 0.26, cz + 0.26, false); }
         const b = wallSpot(r); if (b) onWall(Farm.bull(), b, 0, 1, false);
-        const w = wallSpot(r); if (w) onWall(Farm.scrawl('DAD SAYS BURN IT', 1.8, 'rgba(20,14,10,.85)'), w, 0, 1, false).position.y = 1.7;
         return true;
       }
       // ---- where the shift changes (depth 0) ----

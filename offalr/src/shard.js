@@ -1,6 +1,6 @@
 // The shard: a curved piece of brown glaze, always warm. Hold it up (V) and look, and you're looking out of him: where he
 // is, where he's going, and, if he's that close, you, standing there with your torch. He feels it. Too long, and he
-// knows where you are. (What it's a piece of is in a pantry on B6.)
+// knows where you are.
 import * as THREE from 'three';
 import { makeBody } from './props.js';
 

@@ -2004,7 +2004,7 @@ function carried() {
   for (const p of G.puzzles ? G.puzzles.list : []) {
     if (p.kind === 'fuses' && p.carry) out.push({ id: 'fuse', k: 'fuse', name: 'FUSES', n: p.carry });
     if (p.kind === 'scale' && p.carry.length) out.push({ id: 'meat', k: 'meat', name: 'MEAT', n: p.carry.length, sub: p.carry.map((c) => c.w).join('+') + ' KG' });
-    if (p.kind === 'keycard' && p.found) out.push({ id: 'card', k: 'card', name: 'KEYCARD' });
+    if (p.kind === 'keycard' && p.found) out.push({ id: 'card', k: 'key', name: 'PANTRY KEY' });
     if (p.kind === 'meatkey' && p.found) out.push({ id: 'key', k: 'cage', name: 'CAGE KEY' });
     if (p.kind === 'parts' && p.hand) out.push({ id: { wheel: 'wheel', cutters: 'cutters' }[p.hand.id] || 'key', k: 'part', name: PARTS[p.hand.id].name }); // (B10: one thing in your hands)
     if (p.kind === 'hooks' && p.carry && !p.done) out.push({ id: 'crank', k: 'crank', name: 'CRANK HANDLE' });

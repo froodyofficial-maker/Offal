@@ -1,5 +1,4 @@
-// Mother. B6 is her house, and he won't set foot in it. She can't see for her hair; she walks the rooms humming the tune
-// she used to hum the boys to sleep with, and while she hums she can't hear you. When she stops in the middle of it she
+// The woman in the house on B6 (never named in the game). He won't set foot in it. She can't see for her hair; she walks the rooms humming a tune, and while she hums she can't hear you. When she stops in the middle of it she
 // is listening. Then: don't move. Or hum her the rest of it (H; or, with the microphone on, hum it yourself).
 import * as THREE from 'three';
 import { findPathNav, lineOfSight } from './level.js';

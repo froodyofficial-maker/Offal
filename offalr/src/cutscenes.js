@@ -758,7 +758,7 @@ export class Cutscene {
   }
 
   // ---------- supper: B6 ----------
-  // your eyes. You're in John's chair. Dad and Eddie have been at the table a long time. She's been keeping it warm.
+  // your eyes. There are two at the table already, and they've been there a long time.
   motherBuild() {
     this.dur = 13.2; const s = this.scene, m = this.mats; room(s, m, 7, 7, 2); s.fog.density = 0.07; this.him.root.visible = false;
     const swap = new Map([[m.ceil, surface('cfarm', 'c')], ...m.walls.map((w) => [w, surface('farm0')]), ...m.floors.map((f) => [f, surface('ffarm', 'f')])]); s.traverse((o) => { if (o.isMesh && swap.has(o.material)) o.material = swap.get(o.material); });
@@ -771,7 +771,7 @@ export class Cutscene {
   motherUpdate(dt) {
     const t = this.t, c = this.cam, b = this.mo, P = (list) => { let i = 0; while (i < list.length - 1 && t >= list[i + 1][0]) i++; const a = list[i], n = list[i + 1] || a, k = n === a ? 0 : (t - a[0]) / (n[0] - a[0]); return [a[1] + (n[1] - a[1]) * k, a[2] + (n[2] - a[2]) * k]; };
     this.blackout = t < 1.1 ? 1 - ease(t / 1.1) : t > 12.75 ? 1 : 0; this.fear = 0.3 + 0.5 * clamp01(t / 10); this.lamp.intensity = 26 * (0.85 + 0.15 * Math.sin(t * 9) * Math.sin(t * 5.3)) * (t > 7.7 && t < 8.0 ? 0.1 : 1);
-    // she comes from the stove, round behind Eddie, along the wall, and stops at your shoulder
+    // she comes from the stove, round behind the other one, along the wall, and stops at your shoulder
     const [x, z] = P([[0, 1.9, 2.3], [2.2, 1.2, 1.75], [4.6, -1.5, 1.65], [6.2, -2.2, 0.2], [7.6, -1.15, -1.05], [8.1, -0.92, -0.98], [14, -0.92, -0.98]]), mv = t < 8.0; const px = this._x ?? x, pz = this._z ?? z; const sp = Math.hypot(x - px, z - pz) / Math.max(dt, 1e-3); if (mv && sp > 0.05) this._y = Math.atan2(x - px, z - pz); this._x = x; this._z = z; this.g = (this.g || 0) + sp * dt * 4.2;
     const eye = V(-0.29, 1.17 + Math.sin(t * 1.4) * 0.006, -1.0), lean = ease((t - 8.0) / 1.2), bite = ease((t - 11.5) / 0.35); b.root.position.set(x, 0, z); let y = this._y ?? 0; if (t > 7.4) { const q = Math.atan2(eye.x - x, eye.z - z); let d = q - y; d = Math.atan2(Math.sin(d), Math.cos(d)); y += d * ease((t - 7.4) / 0.7); } b.root.rotation.y = y;
     poseMother(b, { gait: this.g, speed: mv ? sp : 0, mode: 'walk', t, jawOpen: 0.05 + bite * 1.1, cock: Math.sin(t * 0.8) * 0.12 + lean * 0.45, twitch: bite ? this.twitch(0.35 * bite) : null }); b.torso.rotation.x = 0.16 + lean * 0.42; b.neck.rotation.x = 0.1 - lean * 0.2; if (t > 8.6) { b.arms[1].sh.rotation.set(-1.15, 0, 0.1); b.arms[1].el.rotation.x = -0.5; }

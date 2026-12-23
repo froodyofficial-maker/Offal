@@ -1,5 +1,5 @@
-// The farmhouse (B6, and the storey he has made his own on B10): the house on Route 9 where John and Eddie grew up,
-// grown back inside the factory. And the changing room upstairs of it all, where the night shift hangs up its clothes.
+// The farmhouse (B6, and the storey he has made his own on B10): a house, grown inside the
+// factory. Nothing in it is explained, and nobody in it is named (owner: subtle nods to OFFAL 0 only). And the changing room upstairs of it all, where the night shift hangs up its clothes.
 // Scanned furniture (assets/CREDITS.md); what is written on the walls is written here.
 import * as THREE from 'three';
 import { model } from './assets.js';
@@ -47,22 +47,20 @@ const preserve = (mats, rng) => { const m = M(mats), g = G(), h = 0.15 + rng() *
 export function jarShelf(mats, rng, gap = false) {
   const g = G(); g.add(at(piece('wooden_bookshelf_worn', { w: 1.5, h: 2.05, d: 0.45 }, { tint: 0x5a4632 }), 0, 0, 0.24));
   [0.14, 0.42, 0.7, 0.99, 1.3, 1.64].forEach((y, r) => { for (let x = -0.56; x <= 0.57; x += 0.14) { if (gap && r === 4 && Math.abs(x) < 0.22) continue; if (rng() < 0.16) continue; const k = rng(); if (r < 5 && k < 0.8) g.add(at(preserve(mats, rng), x + (rng() - 0.5) * 0.03, y, 0.24 + (rng() - 0.5) * 0.08)); } });
-  if (gap) g.add(at(writing(0.5, 0.12, (c, w, h) => { c.fillStyle = 'rgba(190,176,140,.9)'; c.fillRect(w * 0.2, h * 0.1, w * 0.6, h * 0.8); hand(c, 'NOT THIS ONE', w * 0.24, h * 0.66, h * 0.42, '#3a1410', -0.02); }), 0, 1.255, 0.475)); // (what stood there is gone. There's a ring in the dust)
   return g;
 }
 export const drawers = (mats) => { const g = G(); g.add(at(piece('vintage_wooden_drawer_01', { w: 1.25, h: 0.92, d: 0.58 }, { tint: 0x3e2e20 }), 0, 0, 0.3)); return g; };
 export function lampOil(mats, lit = true) { const g = G(), m = M(mats); g.add(piece('vintage_oil_lamp', { h: 0.5 }, { uniform: true, cast: false })); if (lit) g.add(at(mesh(geo('fl', () => new THREE.SphereGeometry(0.012, 8, 6)), m.flame, false), 0, 0.31, 0)); return g; }
 
-// the table, laid for four. DAD, EDDIE, JOHN: and hers, at the end by the stove
+// the table, laid for four
 export function laidTable(mats, rng, len) {
   const g = G(), m = M(mats), n = Math.max(1, Math.round(len / 1.15));
   for (let i = 0; i < n; i++) g.add(at(piece('wooden_table_02', { w: len / n, h: 0.78, d: 1.0 }, { tint: 0x4a3624 }), -len / 2 + (i + 0.5) * (len / n), 0, 0));
-  const seats = [[-len / 2 - 0.35, 0, Math.PI / 2, 'DAD'], [-len * 0.12, 0.72, Math.PI, 'EDDIE'], [-len * 0.12, -0.72, 0, 'JOHN'], [len / 2 + 0.35, 0, -Math.PI / 2, 'MOTHER']];
-  seats.forEach(([x, z, ry, who], i) => {
-    g.add(at(piece('painted_wooden_chair_01', { h: 0.95 }, { uniform: true, tint: 0x54422e }), x, 0, z, ry + (rng() - 0.5) * 0.3)); const px = x - Math.sin(ry) * -0.62 * 1, pz = z + Math.cos(ry) * 0.42 * (Math.abs(z) > 0.1 ? 1 : 0), qx = Math.abs(z) > 0.1 ? x : x + Math.sin(ry) * 0.6; void px; void pz;
+  const seats = [[-len / 2 - 0.35, 0, Math.PI / 2], [-len * 0.12, 0.72, Math.PI], [-len * 0.12, -0.72, 0], [len / 2 + 0.35, 0, -Math.PI / 2]];
+  seats.forEach(([x, z, ry], i) => {
+    g.add(at(piece('painted_wooden_chair_01', { h: 0.95 }, { uniform: true, tint: 0x54422e }), x, 0, z, ry + (rng() - 0.5) * 0.3)); const qx = Math.abs(z) > 0.1 ? x : x + Math.sin(ry) * 0.6;
     const plate = mesh(geo('plate', () => new THREE.LatheGeometry([[0, 0.004], [0.07, 0.004], [0.115, 0.016], [0.12, 0.018]].map(([r, y]) => new THREE.Vector2(r, y)), 24)), m.china, false), tz = Math.abs(z) > 0.1 ? Math.sign(z) * 0.3 : 0; g.add(at(plate, qx, 0.785, tz));
     if (i > 0 && !(THREE.gore && THREE.gore.less)) { const c = goreAt(mats, ['', 'kidney', 'heart', 'liver'][i], i === 3 ? 0.62 : 0.9); if (c) { c.rotation.x = Math.PI / 2; g.add(at(c, qx, 0.815, tz, rng() * 6)); c.rotation.x = Math.PI / 2; } }
-    const nm = writing(0.3, 0.09, (c, w, h) => hand(c, who, w * 0.08, h * 0.72, h * 0.72, 'rgba(24,12,6,.92)')); nm.rotation.set(-Math.PI / 2, 0, Math.abs(z) > 0.1 && z < 0 ? Math.PI : 0); nm.position.set(qx, 0.786, tz ? tz * 0.45 : 0.2); g.add(nm);
   });
   g.add(at(piece('ceramic_pot', { h: 0.26 }, { uniform: true }), len * 0.14, 0.78, 0.02, 0.4)); g.add(at(piece('jug_01', { h: 0.2 }, { uniform: true }), len * 0.02, 0.78, -0.12, 2));
   return g;
@@ -74,18 +72,18 @@ export const clock = () => { const g = G(); g.add(at(piece('mantel_clock_01', { 
 export function range(mats) { // the stove she cooked on
   const g = G(), m = M(mats); g.add(at(piece('barrel_stove', { h: 0.86 }, { uniform: true }), 0, 0, 0.42)); g.add(at(mesh(geo('flue', () => new THREE.CylinderGeometry(0.075, 0.075, 2.2, 12)), m.iron), 0, 1.92, 0.3)); g.add(at(piece('ceramic_pot', { h: 0.3 }, { uniform: true }), 0.05, 0.86, 0.42)); return g;
 }
-export function kidBed(mats, who) {
+export function kidBed(mats) {
   const g = G(), m = M(mats), f = piece('old_bed_frame', { w: 0.9, d: 1.9 }); g.add(f); g.add(at(mesh(box(0.8, 0.13, 1.76), m.linen), 0, 0.53, 0.01)); const q = mesh(box(0.84, 0.05, 1.05), surfaceCloth(mats)); g.add(at(q, 0.02, 0.61, 0.34, 0.03)); g.add(at(mesh(box(0.5, 0.09, 0.3), m.linen), 0, 0.63, -0.68, 0.06));
-  const nm = writing(0.5, 0.16, (c, w, h) => hand(c, who, w * 0.08, h * 0.75, h * 0.8, 'rgba(210,196,160,.75)')); g.add(at(nm, 0, 0.3, 0.985)); return g;
+  return g;
 }
 const surfaceCloth = (mats) => (mats.quilt ||= std({ color: 0x5a4030, roughness: 1 }));
-// pencil marks on the door frame. Eddie's stop at fourteen. John's never did
+// pencil marks on the wall, two columns. One stops. The other doesn't
 export function heightChart() {
   return writing(0.62, 2.9, (c, w, h) => {
-    const y = (m) => h - (m / 2.9) * h, ln = (m, x, l, s, a = 0.8) => { c.strokeStyle = `rgba(22,18,14,${a})`; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y(m)); c.lineTo(x + l, y(m) + (Math.sin(m * 40) * 3)); c.stroke(); hand(c, s, x + 6, y(m) - 7, 24, `rgba(22,18,14,${a})`, -0.03); };
-    [[1.02, "Eddie '46"], [1.14, "'47"], [1.25, "'48"], [1.38, "'50"], [1.52, "'52"], [1.6, "'53"]].forEach(([m, s]) => ln(m, w * 0.06, w * 0.36, s)); hand(c, 'JOHN', w * 0.58, y(0.86), 34, 'rgba(22,18,14,.85)');
-    [[0.98, "'46"], [1.1, "'47"], [1.21, "'48"], [1.33, "'50"], [1.49, "'52"], [1.58, "'53"], [1.8, "'60"]].forEach(([m, s]) => ln(m, w * 0.55, w * 0.34, s));
-    [1.96, 2.04, 2.11, 2.17, 2.22, 2.27, 2.31, 2.35, 2.39, 2.43, 2.47, 2.51, 2.55, 2.59, 2.63, 2.67, 2.71, 2.75, 2.79, 2.83].forEach((m, i) => { c.strokeStyle = `rgba(${70 + i * 3},10,8,.9)`; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.5, y(m) + Math.sin(i * 9) * 4); c.lineTo(w * (0.92 + Math.sin(i * 5) * 0.05), y(m)); c.stroke(); }); hand(c, "'98", w * 0.3, y(2.02), 34, 'rgba(92,10,8,.95)', -0.08);
+    const y = (m) => h - (m / 2.9) * h, ln = (m, x, l, s, a = 0.8) => { c.strokeStyle = `rgba(22,18,14,${a})`; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y(m)); c.lineTo(x + l, y(m) + (Math.sin(m * 40) * 3)); c.stroke(); if (s) hand(c, s, x + 6, y(m) - 7, 24, `rgba(22,18,14,${a})`, -0.03); };
+    [[1.02, ''], [1.14, ''], [1.25, ''], [1.38, ''], [1.52, ''], [1.6, '']].forEach(([m, s]) => ln(m, w * 0.06, w * 0.36, s)); 
+    [[0.98, ''], [1.1, ''], [1.21, ''], [1.33, ''], [1.49, ''], [1.58, ''], [1.8, '']].forEach(([m, s]) => ln(m, w * 0.55, w * 0.34, s));
+    [1.96, 2.04, 2.11, 2.17, 2.22, 2.27, 2.31, 2.35, 2.39, 2.43, 2.47, 2.51, 2.55, 2.59, 2.63, 2.67, 2.71, 2.75, 2.79, 2.83].forEach((m, i) => { c.strokeStyle = `rgba(${70 + i * 3},10,8,.9)`; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.5, y(m) + Math.sin(i * 9) * 4); c.lineTo(w * (0.92 + Math.sin(i * 5) * 0.05), y(m)); c.stroke(); }); hand(c, '', w * 0.3, y(2.02), 34, 'rgba(92,10,8,.95)', -0.08);
   });
 }
 export const scrawl = (s, w = 1.7, col = 'rgba(70,8,6,.92)', size = 0.62) => writing(w, 0.34, (c, W, H) => { const n = Math.min(H * size, (W * 1.65) / s.length); hand(c, s, W * 0.03, H * 0.66, n, col, -0.015); }, 300);

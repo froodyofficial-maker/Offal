@@ -866,12 +866,12 @@ class Sluices {
 
 // ---------- administration: a manager's keycard, in one of the managers' desks ----------
 const DESK_JUNK = [
-  'A drawer full of signed overtime slips. Nobody was ever paid for them.',
-  'A bottle, nearly empty, and a framed photo turned face down.',
-  'Staff files. Every one is stamped REASSIGNED in red.',
-  'A box of brass tags, blank, waiting to be stamped with names.',
-  'A memo: HEADCOUNT MUST BE MAINTAINED. It is signed by the Foreman.',
-  'Nothing but a cheap pen and a lot of dried blood in the corners.',
+  'Tablecloths, ironed and folded. Every one has the same stain.',
+  'Two school caps, a big one and a small one.',
+  'A box of teeth, sorted by size.',
+  'Aprons. The newest is still wet.',
+  'Birthday candles, burnt down to the same length.',
+  'Nothing but dust, and a clean ring in the dust where something used to stand.',
 ];
 class Keycard {
   constructor(ctx) {
@@ -907,7 +907,7 @@ class Keycard {
   }
   goals() { return this.found ? [] : this.desks.filter((d) => !d.searched).map((d) => d.pos); }
   line() { return this.found ? 'PANTRY KEY ✓' : `DRAWERS ${this.desks.filter((d) => d.searched).length}/${this.desks.length}`; }
-  title() { return this.found ? 'MOTHER’S KEY — IT FITS THE LIFT' : 'FIND MOTHER’S KEY — SEARCH THE DRAWERS'; }
+  title() { return this.found ? 'THE KEY FITS THE LIFT' : 'FIND THE PANTRY KEY — SEARCH THE DRAWERS'; }
   liftMsg() { return 'LOCKED — THE LOCK IS OFF A PANTRY DOOR'; }
   solve() { this.load({ ...this.save(), found: true }); }
   save() { return { found: this.found, searched: this.desks.map((d) => d.searched), has: this.desks.findIndex((d) => d.has) }; }
