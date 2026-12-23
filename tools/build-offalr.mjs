@@ -22,7 +22,8 @@ swap('<link rel="stylesheet" href="offal.css">','<style>'+await rd('offalr/offal
 html=html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/,'');
 // the bought-in models and photo textures (offalr/assets, CC0: see CREDITS.md) go inline, so the file still runs from disk
 const {readdir}=await import('node:fs/promises');const assets={};
-for(const [dir,type] of [['models','model/gltf-binary'],['textures','image/jpeg']])for(const f of (await readdir(join(root,'offalr/assets',dir))).sort())assets[dir+'/'+f]='data:'+type+';base64,'+(await rd('offalr/assets/'+dir+'/'+f,null)).toString('base64');
+const TYPE={glb:'model/gltf-binary',jpg:'image/jpeg',webp:'image/webp',ogg:'audio/ogg'};
+for(const dir of ['models','textures','art','surf'])for(const f of (await readdir(join(root,'offalr/assets',dir))).sort())assets[dir+'/'+f]='data:'+TYPE[f.split('.').pop()]+';base64,'+(await rd('offalr/assets/'+dir+'/'+f,null)).toString('base64');
 swap('<script type="module" src="src/boot.js"></script>',(demo?'<script>window.OFFAL_DEMO=true</script>':'')+'<script>window.OFFAL_ASSETS='+JSON.stringify(assets)+'</script><script>'+js.replace(/<\/script/gi,'<\\/script')+'</script>');
 
 await mkdir(join(root,'dist'),{recursive:true});

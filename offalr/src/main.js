@@ -9,6 +9,7 @@ import { upgradeTree, setDetail } from './detail.js';
 import { fuseBodies, setSculptDetail } from './sculpt.js';
 import { TorchHand, torchCookie } from './viewmodel.js';
 import { Motes } from './motes.js';
+import { surfReady, setSurfAniso } from './surf.js';
 import { detectTier, resolveGfx, applyGfx, renderScale, DynRes, PRESETS, OPTS, LOAD_TIME } from './gfx.js';
 import { makeLayout, buildLevel, lineOfSight, toTile, findPath, collide, regionAt, crossPortal, STOREY_X, groundAt } from './level.js';
 import { dropMesh } from './drops.js';
@@ -83,6 +84,7 @@ const dynres = new DynRes();
 const NO_DYN = new URLSearchParams(window.location.search).get('dyn') === '0';
 const LOADED = { ...GFX }; // texture quality, anisotropy and model detail as painted for this run
 if (REMASTER) configureTextures({ k: [1, 1, 2, 3][GFX.texQ] || 2, pbr: true, aniso: Math.min(GFX.aniso, renderer.capabilities.getMaxAnisotropy()) });
+setSurfAniso(Math.min(GFX.aniso || 8, renderer.capabilities.getMaxAnisotropy()));
 const tMats = performance.now();
 const mats = makeMaterials();
 const matsMs = Math.round(performance.now() - tMats); // shown on the F3 line
@@ -369,12 +371,13 @@ function loadFloor(depth, seed) {
   scene.fog.color.setHex(G.info.fog);
   scene.background.setHex(G.info.fog);
   post.u.tint.value.set(...TH.tint);
-  scene.fog.density = 0.085 + D.fogBoost + Math.min(depth, 10) * 0.003;
+  scene.fog.density = REMASTER ? 0.056 + D.fogBoost * 0.7 + Math.min(depth, 10) * 0.0022 : 0.085 + D.fogBoost + Math.min(depth, 10) * 0.003;
   // the hiring office is just an office: lit, clean, nothing wrong with it yet. The torch can stay off.
   G.officeLight ||= scene.add(new THREE.HemisphereLight(0xfff2dc, 0x5a5044, 0)) && scene.children[scene.children.length - 1];
-  G.officeLight.intensity = D.intro ? 3.2 : D.hall ? 2.2 : 0;
+  G.officeLight.intensity = D.intro ? (REMASTER ? 1.3 : 3.2) : D.hall ? 2.2 : REMASTER ? 0.42 : 0; // (the remaster: never quite black. You can make out where the walls are; not what's by them)
   // (the factory floor: a faint fill, so the size of the place reads past the torch)
   G.officeLight.color.setHex(D.hall ? 0xb8c2cc : 0xfff2dc); G.officeLight.groundColor.setHex(D.hall ? 0x2a2a28 : 0x5a5044);
+  if (REMASTER && !D.hall && !D.intro) { G.officeLight.color.setHex(G.info.lamp).lerp(_c1.setHex(0x5a6a80), 0.6); G.officeLight.groundColor.setHex(0x1c1a18); }
   if (D.intro) { scene.fog.density = 0.022; player.lightOn = false; }
   // playing the Foreman: you see what he sees, in red, a good way off
   if (G.mode === 'hunt') scene.fog.density = 0.035;
@@ -458,7 +461,7 @@ function warmShaders(s, c) { // (until they're built the floor isn't drawn behin
   const done = () => { if (G.warmId === id) G.warming = false; };
   let left = 2;
   const one = () => { if (--left === 0) done(); };
-  compileSoon(renderer, s, c, one); uploadSoon([s], one); setTimeout(done, 10000);
+  compileSoon(renderer, s, c, one); surfReady().then(() => uploadSoon([s], one)); setTimeout(done, 15000);
 }
 // every texture the floor uses, sent to the GPU a few at a time behind the card. Left to the first draw, all of them
 // went up in one frame (seconds on a phone) and the card froze in the middle of its quote
@@ -1526,6 +1529,20 @@ function updateLift(dt) {
 }
 
 // ---------- per-frame world ----------
+const _c1 = new THREE.Color(), _dir = new THREE.Vector3(), _at = new THREE.Vector3();
+// what the torch is pointed at gives some of its light back (a point light where the beam lands), and the beam is
+// eased off what's right in front of you, the way you'd tilt it out of your eyes
+const bounce = REMASTER ? scene.add(new THREE.PointLight(0xffe0bc, 0, 7, 1.7)) && scene.children[scene.children.length - 1] : null;
+function throwBack(dt) {
+  if (!bounce || !G.L) return;
+  camera.getWorldDirection(_dir); camera.getWorldPosition(_at);
+  let d = 14; if (_dir.y < -0.02) d = Math.min(d, _at.y / -_dir.y); if (_dir.y > 0.02) d = Math.min(d, (WALL_H - _at.y) / _dir.y);
+  const { grid, W, H } = G.L;
+  for (let t = 0.3; t < d; t += 0.3) { const x = ((_at.x + _dir.x * t) / 2) | 0, z = ((_at.z + _dir.z * t) / 2) | 0; if (x < 0 || z < 0 || x >= W || z >= H || !grid[z * W + x]) { d = t; break; } }
+  bounce.userData.d = (bounce.userData.d ?? d) + (d - (bounce.userData.d ?? d)) * Math.min(1, dt * 12); d = bounce.userData.d;
+  const on = player.torch.intensity; player.torch.intensity = on * Math.min(1.25, 0.34 + 0.2 * d);
+  bounce.position.copy(_at).addScaledVector(_dir, Math.max(0.2, d - 0.55)); bounce.intensity = on * 0.085 / (1 + d * 0.22);
+}
 const _fwd = new THREE.Vector3();
 function updateLamps(t) {
   const B = G.B, pp = player.pos;
@@ -1556,7 +1573,7 @@ function updateLamps(t) {
     }
     if (!l) { light.intensity = 0; return; }
     light.position.copy(l.pos);
-    light.intensity = l.on * (l.state === 'lift' ? 6 : 13);
+    light.intensity = l.on * (l.state === 'lift' ? 6 : REMASTER ? 17 : 13);
     if (l.on > 0.5 && Math.hypot(l.pos.x - pp.x, l.pos.z - pp.z) < 3) player.lit = true;
   });
 }
@@ -1628,6 +1645,7 @@ function updateGame(dt, t) {
   if (listen !== !!G.listening) { G.listening = listen; audio.setListen(listen); }
   player.update(dt, G);
   updateArea();
+  throwBack(dt);
   if (torchHand) torchHand.update(dt);
   if (motes) { camera.updateMatrixWorld(); motes.update(dt, camera, player.torch, renderer.getDrawingBufferSize(_buf).y * post.q.scale); }
   for (const h of G.hunters) h.update(dt, t);
@@ -2484,6 +2502,7 @@ requestAnimationFrame(frame);
 
 // debug handle for automated checks
 window.__offal = {
+  surfReady,
   THREE, crossPortal, poseForeman, matsMs, motes, P, mats, GPU, applySettings, G, player, save, audio, gun, renderer, scene, updateEndCine, openFilled, huntSwing, carried, openCollection, startReplay, startRun, KEEPSAKES, camera, startDeath, harvest, hide, director, post, keys, findPath, updateTransition, updateDeath, findInteract, handleInteract, nextFloor, startEnding, UI,
   step(dt, n) { for (let i = 0; i < n && G.state === 'play'; i++) { T += dt; updateGame(dt, T); endFrame(); } return G.state; },
 };

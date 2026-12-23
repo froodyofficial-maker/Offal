@@ -270,7 +270,7 @@ void main(){
   float red = clamp((col.r - max(col.g, col.b)) * 4.0, 0.0, 1.0);
   red = max(red, warm * clamp((col.r - col.b) * 2.2 - 0.1, 0.0, 1.0));
   int gm = int(gradeMode + 0.5);
-  vec3 g = mix(vec3(l) * vec3(1.0, 0.96, 0.86), col, 0.3); // 0: Remastered
+  vec3 g = mix(vec3(l) * vec3(1.0, 0.965, 0.89), col, 0.52); // 0: Remastered
   if (gm == 1) g = vec3(l) * vec3(1.0, 0.97, 0.9); // 1998: the bleach, harder
   else if (gm == 2) g = vec3(l); // noir
   else if (gm == 3) g = vec3(l) * vec3(1.08, 0.86, 0.62); // sepia
@@ -441,7 +441,7 @@ export class RMPipeline {
       down: sm(fragDown, { tSrc: { value: null }, texel: V2() }),
       up: sm(fragUp, { tSrc: { value: null }, texel: V2(), gain: { value: 0.9 } }, { blending: THREE.AdditiveBlending, transparent: true }),
       lum: sm(fragLum, { tHdr: { value: null }, cell: { value: new THREE.Vector2(1 / 32, 1 / 18) } }),
-      adapt: sm(fragAdapt, { tLum: { value: null }, tPrev: { value: null }, dt: { value: 0.016 }, snap: { value: 0 }, key: { value: 0.12 }, brightKey: { value: 0.3 }, lo: { value: 0.07 }, hi: { value: 1.8 } }),
+      adapt: sm(fragAdapt, { tLum: { value: null }, tPrev: { value: null }, dt: { value: 0.016 }, snap: { value: 0 }, key: { value: 0.13 }, brightKey: { value: 0.34 }, lo: { value: 0.07 }, hi: { value: 2.2 } }),
       comp: sm(fragComp, { ...u, tDiffuse: { value: null }, tBloom: { value: null }, tAO: { value: null }, tVol: { value: null }, tExpo: { value: null }, aoOn: { value: 1 }, volOn: { value: 1 }, autoExpo: { value: 1 } }),
       fin: sm(fragFinal, { tLdr: { value: null }, texel: V2(), res: u.res, time: u.time, fear: u.fear, grainAmt: u.grainAmt, fxaa: { value: 1 }, sharpen: { value: 0.7 }, filterMode: u.filterMode, filterAmt: u.filterAmt }),
     };

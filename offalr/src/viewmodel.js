@@ -14,13 +14,13 @@ export function torchCookie() {
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const r = Math.hypot(x + 0.5 - m, y + 0.5 - m) / m;
     // a smooth bell for the hot middle plus a wide, gentle spill, faded to nothing at the edge of the cone
-    const v = (r < 1 ? Math.pow(1 - r * r, 1.3) * 0.85 + 0.15 * Math.max(0, 1 - r) : 0) * 255; // one broad, gently domed pool
+    const a = Math.atan2(y - m, x - m), ring = Math.exp(-(((r - 0.55) / 0.05) ** 2)) * 0.07 - Math.exp(-(((r - 0.44) / 0.045) ** 2)) * 0.05 + Math.sin(a * 3 + 1) * Math.sin(a * 7) * 0.02 * r;
+    const v = (r < 1 ? Math.min(1, (0.62 * Math.exp(-((r / 0.36) ** 2)) + 0.38 * Math.pow(1 - r * r, 1.1) + ring) * Math.min(1, (1 - r) * 6)) : 0) * 255; // the reflector's throw: a soft core, a faint ring, a wide spill
     const i = (y * S + x) * 4;
     d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
   }
   g.putImageData(id, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new THREE.CanvasTexture(c); // (linear: these are amounts of light)
   return t;
 }
 

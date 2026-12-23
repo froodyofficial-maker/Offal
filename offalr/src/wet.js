@@ -25,7 +25,8 @@ export function patchWet(mat, { gain = 1, distort = 0.04 } = {}) {
         vec3 rf = texture2DProj(tReflect, rc).rgb * 0.4
                 + texture2DProj(tReflect, rc + vec4( blur, 0.0, 0.0, 0.0)).rgb * 0.15 + texture2DProj(tReflect, rc + vec4(-blur, 0.0, 0.0, 0.0)).rgb * 0.15
                 + texture2DProj(tReflect, rc + vec4(0.0,  blur, 0.0, 0.0)).rgb * 0.15 + texture2DProj(tReflect, rc + vec4(0.0, -blur, 0.0, 0.0)).rgb * 0.15;
-        outgoingLight += rf * F * gloss * gloss * reflGain * reflK * 2.2 * (0.4 + 0.6 * gloss);
+        if (any(isnan(rf)) || any(isinf(rf))) rf = vec3(0.0); // (one bad pixel in the mirror would be smeared over a whole block of floor)
+        outgoingLight += min(rf, vec3(12.0)) * F * gloss * gloss * reflGain * reflK * 2.2 * (0.4 + 0.6 * gloss);
       }
       #include <opaque_fragment>`);
   };

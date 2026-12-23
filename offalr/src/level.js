@@ -714,7 +714,10 @@ export function buildLevel(L, mats) {
   // B10's storeys each have their own surfaces: every buffer is keyed by storey too (rk * 1000 + kind)
   let rk = 0;
   const stack = (k, p0, r, n) => { k = rk * 1000 + UPPER; for (let h = WALL_H; h < CEIL - 0.01; h += WALL_H) buf(wallBufs, k).quad([p0[0], h, p0[2]], [r[0] * TILE, 0, r[2] * TILE], [0, Math.min(WALL_H, CEIL - h), 0], n, (h / WALL_H) % 2 === 1); };
-  const wallBufs = new Map(), floorBufs = new Map(), ceils = new Map();
+  const wallBufs = new Map(), floorBufs = new Map(), ceils = new Map(), REAL = THREE.REMASTERED, stains = new Map(); // (REAL: blood is a film over the surface, not part of its paint)
+  // which stain a wall gets: from where it is (nothing is drawn from the floor's own rolls)
+  const at01 = (x, y, k) => { const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7 + L.seed % 997) * 43758.5453; return s - Math.floor(s); };
+  const stain = (mat, p0, r, u, n, flip) => { if (!THREE.gore.less) buf(stains, mat).quad([p0[0] + n[0] * 0.004, p0[1] + n[1] * 0.006, p0[2] + n[2] * 0.004], r, u, n, flip); };
   const buf = (map, k) => map.get(k) || map.set(k, new Geo()).get(k);
   const ceilOf = () => buf(ceils, rk);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -747,8 +750,10 @@ export function buildLevel(L, mats) {
       let gore = D.intro ? 0 : rng() < 0.3 + 0.17 * D.gore + goreBoost * 0.2 ? Math.min(3, 1 + Math.floor(rng() * (D.gore + 1 + goreBoost))) : 0;
       const flip = rng() < 0.5;
       // a crouchway's mouth: only the wall above it
-      if (crawl[nb]) buf(wallBufs, rk * 1000 + gore * 3 + style).quad([p0[0], CRAWL_H, p0[2]], [r[0] * TILE, 0, r[2] * TILE], [0, WALL_H - CRAWL_H, 0], n, flip);
-      else buf(wallBufs, rk * 1000 + gore * 3 + style).quad(p0, [r[0] * TILE, 0, r[2] * TILE], [0, WALL_H, 0], n, flip);
+      const wk = rk * 1000 + (REAL ? 0 : gore * 3) + style;
+      if (REAL && gore && !crawl[nb]) stain(mats.wallBlood[[[2, 3, 0, 2], [0, 1, 4, 3], [1, 5, 4, 5]][gore - 1][(at01(x, y, dx + dy * 2) * 4) | 0]], p0, [r[0] * TILE, 0, r[2] * TILE], [0, WALL_H, 0], n, flip);
+      if (crawl[nb]) buf(wallBufs, wk).quad([p0[0], CRAWL_H, p0[2]], [r[0] * TILE, 0, r[2] * TILE], [0, WALL_H - CRAWL_H, 0], n, flip);
+      else buf(wallBufs, wk).quad(p0, [r[0] * TILE, 0, r[2] * TILE], [0, WALL_H, 0], n, flip);
       if (!low.has(i)) stack(style, p0, r, n);
     }
     let fk = 0;
@@ -757,7 +762,11 @@ export function buildLevel(L, mats) {
     else if (L.corridor[i] && rng() < 0.08) fk = 3;
     if (fk) out.bloodTiles[i] = 1;
     const sec = L.hall && !rk && room && !room.fixed ? SECTION_FLOOR[room.type] || 0 : 0; // (B10's work areas: their own floors)
-    buf(floorBufs, rk * 1000 + (sec ? 100 + sec : fk)).quad([x * TILE, 0, (y + 1) * TILE], [TILE, 0, 0], [0, 0, -TILE], [0, 1, 0], rng() < 0.5);
+    if (REAL && fk) { // a pool, or something dragged; turned a quarter at a time
+      const q = (at01(x, y, 9) * 4) | 0, c = [[0, 1], [1, 1], [1, 0], [0, 0]], a = c[q], b = c[(q + 1) % 4], d = c[(q + 3) % 4], big = fk === 3 ? 0 : 0.35, w = TILE + big * 2, X = (e) => x * TILE - big + e[0] * w, Z = (e) => y * TILE - big + e[1] * w;
+      stain(fk === 3 ? (q & 1 ? mats.drag : mats.drag2) : mats.pool[(at01(x, y, 5) * 3) | 0], [X(a), 0, Z(a)], [X(b) - X(a), 0, Z(b) - Z(a)], [X(d) - X(a), 0, Z(d) - Z(a)], [0, 1, 0], false);
+    }
+    buf(floorBufs, rk * 1000 + (sec ? 100 + sec : REAL ? 0 : fk)).quad([x * TILE, 0, (y + 1) * TILE], [TILE, 0, 0], [0, 0, -TILE], [0, 1, 0], rng() < 0.5);
     const ch = low.has(i) ? WALL_H : CEIL;
     ceilOf().quad([x * TILE, ch, y * TILE], [TILE, 0, 0], [0, 0, TILE], [0, -1, 0], false);
   }
@@ -795,7 +804,8 @@ export function buildLevel(L, mats) {
   // every kind of floor has its own surfaces; the meatworks keeps the originals
   const TM = themeMaterials(mats, L.depth === 0 && L.theme === 'offices' ? 'hiring' : L.hall ? 'plant98' : L.depth === 9 && (L.theme || 'plant') === 'plant' ? 'smokehouse' : L.theme || 'plant'); // (the hiring office: its own surfaces, not Administration's)
   const TMs = [TM, themeMaterials(mats, 'mgmt'), themeMaterials(mats, 'boiler')]; // (B10: the hall, upstairs, below)
-  for (const [key, g] of wallBufs) { const T = TMs[(key / 1000) | 0], k = key % 1000; const m = P.mesh(g.build(), k === HOUSE ? (T && T.upper) || mats.darkMetal : k === UPPER ? (T && T.upper) || (T ? T.walls[0] : mats.walls[0]) : T ? T.walls[Math.floor(k / 3)] : mats.walls[k], false); group.add(m); }
+  for (const [key, g] of wallBufs) { const T = TMs[(key / 1000) | 0], k = key % 1000; const m = P.mesh(g.build(), k === HOUSE ? (T && T.upper) || mats.darkMetal : k === UPPER ? (T && T.upper) || (T ? T.walls[0] : mats.walls[0]) : T ? (T.styles ? T.styles[(k % 3) % T.styles.length] : T.walls[Math.floor(k / 3)]) : mats.walls[k], false); group.add(m); }
+  for (const [mat, g] of stains) { const m = P.mesh(g.build(), mat, false); m.renderOrder = 1; group.add(m); }
   for (const [key, g] of floorBufs) { const T = TMs[(key / 1000) | 0], k = key % 1000; const m = P.mesh(g.build(), k > 100 ? sectionFloors(mats)[k - 100] : T ? T.floors[k] : mats.floors[k], false); group.add(m); }
   for (const [r, g] of ceils) { const T = TMs[r]; group.add(P.mesh(g.build(), T ? T.ceil : mats.ceil, false)); }
   for (const s of L.stairs || []) { buildStairwell(L, mats, group, out, s.a, true, s.name); buildStairwell(L, mats, group, out, s.b, false, s.name); }
@@ -812,7 +822,8 @@ export function buildLevel(L, mats) {
     const r = rng();
     const state = D.intro ? 'ok' : r < D.deadLamps ? 'dead' : r < D.deadLamps + 0.3 ? 'flicker' : 'ok'; // the office: every light works
     const o = add(P.makeLamp(mats, kind), x, z, rng() < 0.5 ? 0 : Math.PI / 2);
-    out.lamps.push({ pos: new THREE.Vector3(x, WALL_H - (kind === 'tube' ? 0.2 : 0.75), z), obj: o, state, phase: rng() * 100, room, on: 1 });
+    out.lamps.push({ pos: new THREE.Vector3(x, WALL_H - (THREE.REMASTERED ? (kind === 'tube' ? 0.74 : 0.86) : kind === 'tube' ? 0.2 : 0.75), z), obj: o, // (under the fitting, not above it: it lit the ceiling and left the floor black)
+      state, phase: rng() * 100, room, on: 1 });
     if (state === 'dead') o.userData.bulb.material = mats.lampOff;
   };
 

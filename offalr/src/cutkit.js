@@ -2,6 +2,7 @@
 // (two clipped copies, solid red where they're cut), the flayed body under the skin, flames that cling to a body,
 // the Foreman's shotgun, a meat tray with film and a label, and the car in the yard.
 import * as THREE from 'three';
+import { hasArt, ART, artMaterial, cloneBody, twin } from './bodies.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 let seed = 91;
@@ -28,7 +29,14 @@ const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShad
 const M = (mats, k, f) => mats[k] || mats[f] || mats.meat;
 
 // ---------- organs ----------
+// the baked ones (tools/art/gore.py) when they are there; null otherwise
+const real = (mats, n, s = 1, rx = 0) => {
+  if (!THREE.REMASTERED || !hasArt(n)) return null;
+  mats.gore ||= artMaterial('gore', { flesh: 0.45, env: 1.1 });
+  const g = new THREE.Group(), m = mesh(ART.geo[n], mats.gore); m.scale.setScalar(s); m.rotation.x = rx; g.add(m); return g;
+};
 export function heart(mats) {
+  const r = real(mats, 'heart'); if (r) return r;
   const g = new THREE.Group();
   const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(new THREE.Vector2(Math.sin(t * Math.PI) * 0.055 * (1 - t * 0.35) + 0.004, -0.06 + t * 0.12)); }
   const body = mesh(lumpy(new THREE.LatheGeometry(pts, 24), 0.005, 30), M(mats, 'goreHeart', 'meat'));
@@ -40,24 +48,28 @@ export function heart(mats) {
   return g;
 }
 export function liver(mats) {
+  const r = real(mats, 'liver', 0.95, -Math.PI / 2); if (r) return r;
   const g = new THREE.Group(), mt = M(mats, 'goreLiver', 'meat');
   const a = mesh(lumpy(new THREE.SphereGeometry(1, 28, 18), 0.04, 3), mt); a.scale.set(0.12, 0.045, 0.08); g.add(a);
   const b = mesh(lumpy(new THREE.SphereGeometry(1, 24, 16), 0.04, 3), mt); b.scale.set(0.075, 0.038, 0.06); b.position.set(-0.1, -0.004, 0.03); g.add(b);
   return g;
 }
 export function lung(mats) {
+  const r = real(mats, 'lung'); if (r) return r;
   const g = new THREE.Group();
   const l = mesh(lumpy(new THREE.SphereGeometry(1, 28, 20), 0.06, 4), M(mats, 'goreLung', 'meatPale')); l.scale.set(0.06, 0.12, 0.05); g.add(l);
   const br = mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.06, 10), M(mats, 'bone', 'meatPale')); br.position.set(0.035, 0.1, 0); br.rotation.z = 0.6; g.add(br);
   return g;
 }
 export function stomach(mats) {
+  const r = real(mats, 'stomach'); if (r) return r;
   const g = new THREE.Group();
   const s = mesh(lumpy(new THREE.TorusGeometry(0.055, 0.036, 16, 28, Math.PI * 1.3), 0.004, 30), M(mats, 'goreStomach', 'gut'));
   s.rotation.z = 0.4; g.add(s);
   return g;
 }
 export function kidney(mats) {
+  const r = real(mats, 'kidney'); if (r) return r;
   const g = new THREE.Group();
   const k = mesh(lumpy(new THREE.SphereGeometry(1, 20, 14), 0.06, 5), M(mats, 'goreLiver', 'meat')); k.scale.set(0.034, 0.055, 0.024); g.add(k);
   const fat = mesh(lumpy(new THREE.SphereGeometry(0.022, 10, 8), 0.004, 40), M(mats, 'carcassFat', 'fat')); fat.position.set(0.022, 0, 0); g.add(fat);
@@ -65,6 +77,7 @@ export function kidney(mats) {
 }
 // a coil of bowel, heaped
 export function guts(mats, r = 0.12, turns = 7) {
+  const baked = turns > 5 ? real(mats, 'guts0', r / 0.24) : real(mats, 'knot', r / 0.085); if (baked) return baked;
   const pts = [];
   for (let i = 0; i <= turns * 12; i++) { const a = i / 12 * Math.PI * 2 * 0.6 + rnd() * 0.3, rr = r * (0.4 + 0.6 * ((i * 37) % 11) / 11); pts.push(V(Math.cos(a) * rr, 0.03 + (i % 5) * 0.012 + rnd() * 0.01, Math.sin(a) * rr)); }
   const curve = new THREE.CatmullRomCurve3(pts), n = pts.length * 4, rs = 10, tg = new THREE.TubeGeometry(curve, n, 0.022, rs, false);
@@ -108,12 +121,12 @@ export function organSet(mats) { return [heart(mats), liver(mats), lung(mats), l
 const CUT_RED = () => new THREE.MeshStandardMaterial({ color: 0x3a0503, roughness: 0.4, side: THREE.BackSide });
 export function splitBody(body, normal, constant) {
   const make = (sign) => {
-    const copy = body.root.clone(true), local = new THREE.Plane(normal.clone().multiplyScalar(sign), constant * sign), plane = local.clone();
+    const copy = cloneBody(body.root), local = new THREE.Plane(normal.clone().multiplyScalar(sign), constant * sign), plane = local.clone();
     const meshes = []; copy.traverse((o) => { if (o.isMesh) meshes.push(o); });
     meshes.forEach((o) => {
       const clip = (m) => Object.assign(m.clone(), { clippingPlanes: [plane] });
       o.material = Array.isArray(o.material) ? o.material.map(clip) : clip(o.material);
-      const inside = new THREE.Mesh(o.geometry, Object.assign(CUT_RED(), { clippingPlanes: [plane] })); inside.userData.cut = true; o.add(inside);
+      const inside = twin(o, Object.assign(CUT_RED(), { clippingPlanes: [plane] })); inside.userData.cut = true; o.add(inside);
     });
     const nodes = []; copy.traverse((o) => { if (!o.userData.cut) nodes.push(o); });
     const holder = new THREE.Group(), inner = new THREE.Group(); holder.add(inner);
@@ -153,7 +166,7 @@ export class BodyFire {
       // each lick of flame sits on a point of the body's surface (a vertex of one of its parts), not at a part's centre
       const part = this.parts[(rnd() * this.parts.length) | 0], pos = part.geometry.attributes.position, vi = (rnd() * pos.count) | 0;
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: new THREE.Color().setHSL(0.06 + rnd() * 0.04, 1, 0.55) }));
-      s.userData = { part, local: V(pos.getX(vi), pos.getY(vi), pos.getZ(vi)), ph: rnd() * 6, life: rnd(), k: 0.6 + rnd() * 0.8 };
+      s.userData = { part, vi, local: V(pos.getX(vi), pos.getY(vi), pos.getZ(vi)), ph: rnd() * 6, life: rnd(), k: 0.6 + rnd() * 0.8 };
       s.visible = false; scene.add(s); this.sprites.push(s);
     }
     this.light = new THREE.PointLight(0xff7a2a, 0, 10, 1.4); scene.add(this.light);
@@ -164,7 +177,7 @@ export class BodyFire {
     this.t += dt;
     const p = V(0, 0, 0);
     let lowest = Infinity, highest = -Infinity;
-    for (const s of this.sprites) { s.userData.part.localToWorld(p.copy(s.userData.local)); s.userData.at = s.userData.at || V(); s.userData.at.copy(p); lowest = Math.min(lowest, p.y); highest = Math.max(highest, p.y); }
+    for (const s of this.sprites) { const u0 = s.userData; if (u0.part.isSkinnedMesh) u0.part.getVertexPosition(u0.vi, p); else p.copy(u0.local); u0.part.localToWorld(p); s.userData.at = s.userData.at || V(); s.userData.at.copy(p); lowest = Math.min(lowest, p.y); highest = Math.max(highest, p.y); }
     const reach = lowest + (highest - lowest + 0.3) * this.amount;
     for (const s of this.sprites) {
       const u = s.userData;

@@ -8,6 +8,7 @@ import { FUSE, sculptedCarcass } from './sculpt.js';
 import { patchFlesh } from './flesh.js';
 import { derivePBR } from './pbr.js';
 import { model } from './assets.js';
+import { hasArt, ART, artMaterial, man, openMan, piece, manMats, FROZEN, freeze } from './bodies.js';
 
 const cache = {};
 // geometry shared between floors; the level teardown leaves these alone
@@ -56,9 +57,16 @@ function dressGore(m, src) {
   m.needsUpdate = true;
 }
 
+// ---------- the real thing (bodies.js, tools/art): organs, bowel, cut ends, torn meat, all on one set of maps ----------
+const REAL = () => THREE.REMASTERED && hasArt('cavity');
+export const goreMat = (mats) => (mats.gore ||= THREE.ownRandom(() => artMaterial('gore', { flesh: 0.45, env: 1.1 })));
+export const goreMesh = (mats, n, s = 1) => { const m = mesh(ART.geo[n], goreMat(mats)); m.scale.setScalar(s); return m; };
+const burn = (rng, n) => { while (n-- > 0) rng(); }; // the floor's rolls: as many as the old parts drew
+
 // the wet red cap on anything that was cut off
-export function stump(mats, r) {
+export function stump(mats, r, kind = 'stump1') {
   const g = new THREE.Group();
+  if (REAL()) return THREE.ownRandom(() => { const m = goreMesh(mats, kind, r * 1.04); m.scale.y *= 0.8; g.add(m); return g; });
   const flesh = mesh(cyl(r * 1.02, r * 1.02, 0.02, 10), mats.meat, false);
   const bone = mesh(cyl(r * 0.35, r * 0.35, 0.05, 6), mats.bone, false);
   bone.position.y = 0.02;
@@ -69,6 +77,13 @@ export function stump(mats, r) {
 // bowel: a fat, wet, segmented rope that spills out of `start`, runs to the floor and heaps up in coils
 // beside it (around `pile`, if given). The tube bulges every few centimetres so it reads as gut, not hose.
 export function entrails(mats, rng, start, spread = 0.6, n = 9, pile = null) {
+  if (REAL()) {
+    const k = rng(); burn(rng, (pile ? 0 : 2) + 1 + (6 + n) * 5);
+    return THREE.ownRandom(() => {
+      const g = new THREE.Group(), m = goreMesh(mats, n > 11 ? 'guts1' : k < 0.5 ? 'guts0' : 'guts2', Math.min(1.25, 0.72 + spread * 0.3)), c = pile || start;
+      m.position.set(c.x, pile || start.y < 0.12 ? 0.002 : start.y, c.z); m.rotation.y = k * 40; g.add(m); return g;
+    });
+  }
   const pts = [start.clone()];
   const c = pile ? pile.clone() : start.clone().add(new THREE.Vector3((rng() - 0.5) * spread * 0.5, 0, (rng() - 0.5) * spread * 0.5));
   const r0 = 0.035 + rng() * 0.01;
@@ -103,6 +118,11 @@ export function entrails(mats, rng, start, spread = 0.6, n = 9, pile = null) {
 
 // the rest of what's inside a person: liver, stomach, a kidney, sometimes the heart
 export function organs(mats, rng, n = 3) {
+  if (REAL()) return THREE.ownRandom(() => {
+    const g = new THREE.Group(), K = [['liver', 0.05], ['stomach', 0.042], ['kidney', 0.024], ['heart', 0.036]];
+    for (let i = 0; i < n; i++) { const [k, h] = K[i % 4], o = goreMesh(mats, k), x = (rng() - 0.5) * 0.3, z = (rng() - 0.5) * 0.3; o.position.set(x, h, z); o.rotation.set(k === 'liver' ? 0 : Math.PI / 2, 0, rng() * 6); g.add(o); }
+    return g;
+  });
   mats.liver ||= new THREE.MeshPhongMaterial({ color: 0x3a0705, shininess: 140, specular: 0x884444 });
   mats.stomach ||= new THREE.MeshPhongMaterial({ color: 0xa65a50, map: mats.gut.map, shininess: 110, specular: 0x775555 });
   mats.heart ||= new THREE.MeshPhongMaterial({ color: 0x5a0a0a, map: mats.meat.map, shininess: 120, specular: 0x774444 });
@@ -135,6 +155,14 @@ export function decal(mat, size, x, z, rot = 0, y = 0.012) {
 // One jointed human body, used for everything: the dead on the floor, the ones on hooks, the ones in drawers,
 // and you, in the cutscenes. Built standing, facing +Z, origin at the pelvis; every joint is a group to pose.
 export function makeBody(mats, rng, { cloth = null, skin = null, naked = false, bald = false, dead = true } = {}) {
+  if (THREE.REMASTERED && hasArt('man.skin')) {
+    const sk = skin ? (skin === mats.skinGrey ? 'grey' : dead ? 'dead' : 'live') : dead ? (rng() < 0.5 ? 'dead' : 'grey') : rng() < 0.5 ? 'live' : 'grey';
+    const cl = naked ? null : cloth ? (cloth === mats.coverall2 ? 'work2' : 'work') : rng() < 0.5 ? 'work' : 'work2';
+    burn(rng, dead ? 3 : 2);
+    const b = THREE.ownRandom(() => man(mats, { skin: sk, cloth: cl }));
+    if (dead) FROZEN.set(b.root, b);
+    return b;
+  }
   // the dead go grey and mottled; the bleach in the picture turns live-looking skin chalk white
   mats.skinDead ||= [mats.skin, mats.skinGrey].map((m, i) => new THREE.MeshPhongMaterial({ map: m.map, color: i ? 0xa8a49c : 0xb4a89a, shininess: 25, specular: 0x1a1a1a }));
   if (THREE.REMASTERED && !mats.skinDead[0].userData.flesh) THREE.ownRandom(() => mats.skinDead.forEach((m) => { if (mats.skin.normalMap) Object.assign(m, { normalMap: mats.skin.normalMap, roughnessMap: mats.skin.roughnessMap, roughness: 1 }); patchFlesh(m, { wrap: 0.35, amount: 0.5, tint: [1, 0.6, 0.5] }); }));
@@ -283,6 +311,7 @@ export function makeBody(mats, rng, { cloth = null, skin = null, naked = false, 
 
 // opened from the throat to the belt: a red cavity and the cage of ribs over it
 export function openChest(b, mats) {
+  if (b.body) { openMan(b, mats); return THREE.ownRandom(() => { const c = goreMesh(mats, 'cavity'); b.torso.add(c); return c; }); }
   // the remaster carves the opening into the fused chest and shows the inside of this as the pit
   if (THREE.REMASTERED) mats.meatPit ||= THREE.ownRandom(() => Object.assign(mats.meat.clone(), { side: THREE.BackSide }));
   const cav = mesh(sph(0.13, 10), THREE.REMASTERED ? mats.meatPit : mats.meat);
@@ -330,6 +359,10 @@ function viscera(mats) {
 }
 
 // ---------- hanging carcasses ----------
+function sideOfPork(mats) {
+  mats.side ||= artMaterial('carcass', { flesh: 0.3 });
+  const m = mesh(ART.geo.side, mats.side), k = 0.94 + Math.random() * 0.14; m.scale.set(k * (Math.random() < 0.5 ? 1 : 1.06), k * (0.95 + Math.random() * 0.1), k); return m;
+}
 export function makeCarcass(mats, rng, human) {
   const root = new THREE.Group(); // origin at the ceiling rail; swings about it
   const chainLen = 0.5 + rng() * 0.4;
@@ -356,8 +389,8 @@ export function makeCarcass(mats, rng, human) {
     if (THREE.REMASTERED) THREE.ownRandom(() => { mats.bindRope ||= new THREE.MeshStandardMaterial({ color: 0x5a4a32, roughness: 0.95 }); const r = mesh(new THREE.TorusGeometry(0.075, 0.016, 6, 14), mats.bindRope, false); r.rotation.x = Math.PI / 2; r.scale.set(1, 0.7, 1); r.position.y = -0.03; body.add(r); });
     b.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * 0.15; a.userData.el.rotation.x = -0.1; });
     b.head.visible = false;
-    const neck = stump(mats, 0.055);
-    neck.position.y = 0.06;
+    const neck = stump(mats, 0.06, 'stumpN');
+    neck.position.y = REAL() ? 0.02 : 0.06;
     b.neck.add(neck);
     if (!(THREE.gore && THREE.gore.less)) openChest(b, mats); // (Less gore: shut)
     body.add(b.root);
@@ -392,7 +425,7 @@ export function makeCarcass(mats, rng, human) {
       leg.rotation.z = s * 0.4;
       body.add(leg);
     }
-    if (sculpted) { body = body0; THREE.ownRandom(() => body.add(sculptedCarcass(mats, dressRng()))); }
+    if (sculpted) { body = body0; THREE.ownRandom(() => body.add(hasArt('side') ? sideOfPork(mats) : sculptedCarcass(mats, dressRng()))); }
   }
   root.userData.swing = { a: (rng() - 0.5) * 0.15, v: 0, phase: rng() * 6 };
   return root;
@@ -461,9 +494,17 @@ export function animateFlies(flies, t) {
 }
 
 // ---------- loose body parts ----------
+// cut from the same bodies the dead have: an arm at the shoulder, a head through the neck, lying as they fell
+export function cutPiece(mats, kind, pale, g = new THREE.Group()) {
+  const M = manMats(mats), p = mesh(piece(kind), pale ? M.dead : M.grey), o = new THREE.Group(); o.add(p);
+  if (kind === 'head') { const e = stump(mats, 0.062, 'stumpN'); e.position.set(0, -0.085, -0.012); e.rotation.x = Math.PI; o.add(e); o.rotation.set(0.15, Math.random() * 6, Math.PI / 2 - 0.2); o.position.y = 0; g.add(o); g.position.y = 0.085; return g; }
+  const e = stump(mats, kind === 'forearm' ? 0.044 : 0.058); e.position.y = kind === 'forearm' ? -0.012 : -0.035; o.add(e);
+  o.rotation.set(0, 0, Math.PI / 2); o.position.x = -0.3; g.add(o); g.rotation.x = -Math.PI / 2 + (Math.random() - 0.5) * 0.4; g.position.y = 0.05; return g;
+}
 export function severedArm(mats, rng) {
   const g = new THREE.Group();
   const skin = rng() < 0.5 ? mats.skin : mats.skinGrey;
+  if (REAL()) return THREE.ownRandom(() => cutPiece(mats, 'arm', skin === mats.skin, g));
   if (THREE.REMASTERED) return THREE.ownRandom(() => hdArm(mats, skin)); // (the same one roll as the original)
   const a = mesh(cap(0.05, 0.5), skin);
   a.rotation.z = Math.PI / 2;
@@ -482,6 +523,7 @@ export function severedArm(mats, rng) {
 export function severedHead(mats, rng) {
   const g = new THREE.Group();
   const skin = rng() < 0.5 ? mats.skin : mats.skinGrey;
+  if (REAL()) return THREE.ownRandom(() => cutPiece(mats, 'head', skin === mats.skin, g));
   if (THREE.REMASTERED) return THREE.ownRandom(() => hdHead(mats, skin));
   const s = mesh(sph(0.11, 12), skin);
   s.scale.set(0.9, 1.1, 0.95);
@@ -586,6 +628,10 @@ function hdHead(mats, skin) {
 }
 
 export function meatChunk(mats, rng) {
+  if (REAL()) {
+    const k = rng(), sx = rng(), sy = rng(), sz = rng(), ry = rng(); burn(rng, 2);
+    return THREE.ownRandom(() => { const m = goreMesh(mats, 'chunk' + ((k * 4) | 0)); m.scale.set(0.75 + sx * 0.6, 0.7 + sy * 0.5, 0.75 + sz * 0.6); m.rotation.y = ry * 6.28; m.position.y = 0.002; return m; });
+  }
   const m = mesh(geo('chunk', () => new THREE.IcosahedronGeometry(0.1, 0)), rng() < 0.5 ? mats.meat : mats.gut);
   m.scale.set(0.6 + rng(), 0.4 + rng() * 0.4, 0.6 + rng());
   m.rotation.set(rng() * 3, rng() * 3, rng() * 3);
@@ -1127,8 +1173,9 @@ export function trayBody(mats, rng) {
     b.jaw.rotation.x = 0.3;
     const cut = mesh(box(0.04, 0.42, 0.01), mats.meat, false); // the Y incision
     cut.position.set(0, 0.28, 0.12);
-    b.torso.add(cut);
+    if (b.body) { b.root.scale.setScalar(0.97); if (!(THREE.gore && THREE.gore.less) && dressRng()() < 0.5) openChest(b, mats); } else b.torso.add(cut);
     g.add(lay);
+    if (b.body) { g.updateMatrixWorld(true); freeze(b); } // (measured where it lies, so frozen now)
   }
   const toe = mesh(box(0.05, 0.07, 0.003), mats.sheet, false);
   toe.position.set(0.09, 0.12, 0.42);

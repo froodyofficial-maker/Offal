@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { makeRng } from './rng.js';
 import { paintPhoto, photo } from './assets.js';
+import { surface, surfSet, bloodFilm } from './surf.js';
+const SURF = () => THREE.REMASTERED; // the remaster's surfaces are scans (surf.js); the painters here are Classic's
 import { derivePBR } from './pbr.js';
 import { patchWet } from './wet.js';
 import { patchFlesh } from './flesh.js';
@@ -1147,12 +1149,14 @@ function sectionFloorCanvas(kind) {
 }
 export function sectionFloors(mats) {
   if (mats.sectionFloors) return mats.sectionFloors;
+  if (SURF()) return (mats.sectionFloors = [null, ...[1, 2, 3, 4].map((k) => surface('s' + k, 'f'))]);
   const phong = (o, p) => (TEX.pbr ? stdMat(o, p) : new THREE.MeshPhongMaterial(o));
   mats.sectionFloors = [null, ...[1, 2, 3, 4].map((k) => { const t = toTex(sectionFloorCanvas(k)); return wetFloor(phong({ map: t, bumpMap: t, bumpScale: k === 1 ? 1.6 : 0.9, shininess: k === 3 ? 4 : 70, specular: k === 3 ? 0x000000 : 0x555555 }, FLOOR_P)); })];
   return mats.sectionFloors;
 }
 export function stairMaterials(mats) {
   if (mats.stairM) return mats.stairM;
+  if (SURF()) return (mats.stairM = { wall: surface('stair') });
   const phong = (o, p) => (TEX.pbr ? stdMat(o, p) : new THREE.MeshPhongMaterial(o));
   const t = toTex(stairWallCanvas());
   mats.stairM = { wall: phong({ map: t, bumpMap: t, bumpScale: 1, shininess: 20, specular: 0x222222 }, WALL_P) };
@@ -1163,6 +1167,7 @@ export function stairMaterials(mats) {
 export function themeMaterials(mats, theme) {
   mats.themes ||= {};
   if (mats.themes[theme]) return mats.themes[theme];
+  if (SURF()) return theme === 'plant' ? null : (mats.themes[theme] = surfSet(theme));
   const phong = (o, p) => (TEX.pbr ? stdMat(o, p) : new THREE.MeshPhongMaterial(o));
   const tx = (c) => toTex(c);
   const wall = (fn, shine, spec, bump = 1.2) => [0, 1, 2, 3].map((gore) => { const t = tx(fn(gore)); return phong({ map: t, bumpMap: t, bumpScale: bump, shininess: shine, specular: spec }, WALL_P); });
@@ -1492,13 +1497,14 @@ function makeMaterials0() {
   const phong = (o, p) => (TEX.pbr ? stdMat(o, p) : new THREE.MeshPhongMaterial(o));
   const tx = (c, rx = 1, ry = 1) => { const t = toTex(c); t.repeat.set(rx, ry); return t; };
 
-  const walls = [];
-  for (let gore = 0; gore < 4; gore++) for (let style = 0; style < 3; style++) {
+  const walls = [], real = SURF(), plant = real ? surfSet('plant') : null;
+  if (real) for (let i = 0; i < 12; i++) walls.push(plant.styles[i % 3]);
+  else for (let gore = 0; gore < 4; gore++) for (let style = 0; style < 3; style++) {
     const t = tx(wallCanvas(gore, style));
     walls.push(phong({ map: t, bumpMap: t, bumpScale: 1.5, shininess: 18, specular: 0x222222 }, WALL_P));
   }
-  const floors = [0, 1, 2, 3].map((k) => { const t = tx(floorCanvas(k)); return wetFloor(phong({ map: t, bumpMap: t, bumpScale: 1.2, shininess: k ? 50 : 10, specular: k ? 0x331111 : 0x111111 }, FLOOR_P)); });
-  const ceil = phong({ map: tx(ceilingCanvas()), shininess: 4 }, CEIL_P);
+  const floors = real ? plant.floors : [0, 1, 2, 3].map((k) => { const t = tx(floorCanvas(k)); return wetFloor(phong({ map: t, bumpMap: t, bumpScale: 1.2, shininess: k ? 50 : 10, specular: k ? 0x331111 : 0x111111 }, FLOOR_P)); });
+  const ceil = real ? plant.ceil : phong({ map: tx(ceilingCanvas()), shininess: 4 }, CEIL_P);
   const meatTex = tx(meatCanvas(3));
   const decalOpts = (kind, seed, extra = {}) => ({
     map: decalCanvas(kind, seed), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
@@ -1509,7 +1515,7 @@ function makeMaterials0() {
 
   return {
     walls, // [gore*3 + style]
-    morgueWalls: [0, 1, 2, 3].map((gore) => { const t = tx(morgueWallCanvas(gore)); return phong({ map: t, bumpMap: t, bumpScale: 1, shininess: 70, specular: 0x556677 }, WALL_P); }),
+    morgueWalls: real ? surfSet('morgue').walls : [0, 1, 2, 3].map((gore) => { const t = tx(morgueWallCanvas(gore)); return phong({ map: t, bumpMap: t, bumpScale: 1, shininess: 70, specular: 0x556677 }, WALL_P); }),
     frost: phong({ color: 0xcfe0ee, shininess: 90, specular: 0x8899aa }),
     floors,
     ceil,
@@ -1540,8 +1546,9 @@ function makeMaterials0() {
     black: new THREE.MeshBasicMaterial({ color: 0x000000 }),
     tooth: lamb({ color: 0x9c8a62 }),
     ...(TEX.pbr ? goreMaterials(phong, tx) : {}),
+    ...(real ? { pool: [0, 1, 2].map((i) => bloodFilm('pool' + i, true)), splat: [0, 1, 2, 3].map((i) => bloodFilm('splat' + i, true)), drag: bloodFilm('drag0', true), drag2: bloodFilm('drag1', true), wallBlood: [0, 1, 2, 3, 4, 5].map((i) => bloodFilm('wall' + i)) } : {
     pool: [decalMat('pool', 1), decalMat('pool', 2), decalMat('pool', 3)].map(wetFloor),
     splat: [decalMat('splat', 4), decalMat('splat', 5), decalMat('splat', 6), decalMat('splat', 7)],
-    drag: wetFloor(decalMat('drag', 8)),
+    drag: wetFloor(decalMat('drag', 8)) }),
   };
 }

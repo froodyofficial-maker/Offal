@@ -6,6 +6,7 @@
 // boots, wounds and organs stay as they were. Bodies that never move are done once when the floor is built; the same
 // pose is computed once and shared (a morgue's worth of bodies on trays costs one).
 import * as THREE from 'three';
+import { FROZEN, freeze } from './bodies.js';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion();
 const cache = new Map();
@@ -238,7 +239,9 @@ export function fuseBody(b) {
 
 // every body under root that asked to be fused (makeBody marks dead ones in the remaster)
 export function fuseBodies(root) {
-  if (!ON || !root) return 0;
+  if (!root) return 0;
+  { const real = []; root.traverse((o) => { if (!o.userData.fused && FROZEN.has(o)) real.push(FROZEN.get(o)); }); if (real.length) THREE.ownRandom(() => real.forEach(freeze)); }
+  if (!ON) return 0;
   const todo = [];
   root.traverse((o) => { if (!o.userData.fused && FUSE.has(o)) todo.push(FUSE.get(o)); });
   if (todo.length) THREE.ownRandom(() => { for (const b of todo) fuseBody(b); });

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { turned, mesh } from './props.js';
 import { bakeLocal } from './bake.js';
+import { ART, artMaterial, skinOn } from './bodies.js';
 
 const swapLimb = (group, mat, key, len, profile) => {
   for (const c of group.children.slice()) if (c.isMesh && c.geometry.type === 'CapsuleGeometry') group.remove(c);
@@ -74,6 +75,71 @@ function strap(pts, width, mat, thick = 0.006) {
   return m;
 }
 
+// the straps, buckles and waist tie; z: how much deeper his chest and back are than the old barrel's
+function strapsOn(torso, z = 1) {
+  // ---------- the apron's straps: up from the bib, over each shoulder, crossed down the back to the waist tie ----------
+  for (const c of torso.children.slice()) if (c.isMesh && c.geometry.type === 'BoxGeometry' && c.geometry.parameters.height === 0.4) torso.remove(c);
+  // heavy oiled-tan leather, wide enough to read from across a room, a buckle where each one meets the bib
+  const strapM = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.55, metalness: 0 });
+  const buckleM = new THREE.MeshStandardMaterial({ color: 0x8a7650, roughness: 0.35, metalness: 1 });
+  for (const s of [-1, 1]) {
+    const o = s > 0 ? 0.006 : 0; // one lies over the other where they cross
+    torso.add(strap([[s * 0.235, 0.672, 0.118], [s * 0.205, 0.74, 0.106], [s * 0.172, 0.8, 0.062], [s * 0.162, 0.835, -0.008], [s * 0.156, 0.805, -0.09],
+      [s * 0.138, 0.7, -0.155 - o], [s * 0.06, 0.52, -0.185 - o], [-s * 0.06, 0.36, -0.178 - o], [-s * 0.17, 0.2, -0.135 - o], [-s * 0.215, 0.16, -0.1]], 0.046, strapM, 0.011));
+    const bk = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0045, 8, 4), buckleM); // a square buckle
+    bk.rotation.set(-0.25, 0, Math.PI / 4); bk.position.set(s * 0.235, 0.672, 0.124); torso.add(bk);
+  }
+  torso.add(strap([[0.272, 0.15, 0.1], [0.255, 0.15, 0.01], [0.2, 0.15, -0.09], [0.1, 0.15, -0.135], [0, 0.15, -0.143], [-0.1, 0.15, -0.135], [-0.2, 0.15, -0.09], [-0.255, 0.15, 0.01], [-0.272, 0.15, 0.1]], 0.04, strapM, 0.01));
+  const knot = mesh(new THREE.SphereGeometry(0.026, 12, 8), strapM); knot.scale.set(1.3, 0.9, 0.7); knot.position.set(0, 0.15, -0.152); torso.add(knot);
+  for (const s of [-1, 1]) torso.add(strap([[0, 0.15, -0.155], [s * 0.025, 0.08, -0.157], [s * 0.035, -0.02, -0.152], [s * 0.03, -0.1, -0.148]], 0.032, strapM, 0.008));
+
+}
+function toolsOn(arms, hook, fm) {
+  // ---------- the hook: a point, a wrapped grip ----------
+  if (hook) {
+    const tip = mesh(new THREE.ConeGeometry(0.016, 0.06, 12), fm.steel);
+    tip.position.set(0.128, -0.31, 0); tip.rotation.z = -0.6;
+    hook.add(tip);
+    for (let i = 0; i < 6; i++) { const w = mesh(new THREE.TorusGeometry(0.031, 0.006, 6, 16), fm.apron); w.rotation.x = Math.PI / 2; w.position.y = 0.05 - i * 0.02; hook.add(w); }
+  }
+  // ---------- the cleaver: a real blade with a hanging hole and a riveted handle ----------
+  const clv = arms[0].hand.children.find((c) => c.isGroup && c.children.some((m) => m.isMesh && m.geometry.type === 'BoxGeometry'));
+  if (clv) {
+    for (const c of clv.children.slice()) if (c.isMesh) clv.remove(c);
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.08, 0.15); sh.lineTo(0.06, 0.15); sh.quadraticCurveTo(0.085, 0.15, 0.085, 0.12); sh.lineTo(0.08, -0.14); sh.quadraticCurveTo(0.075, -0.155, 0.05, -0.155); sh.lineTo(-0.08, -0.15); sh.lineTo(-0.08, 0.15);
+    const hole = new THREE.Path(); hole.absarc(0.045, 0.11, 0.014, 0, Math.PI * 2, true); sh.holes.push(hole);
+    const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2, curveSegments: 16 });
+    bg.translate(0, 0, -0.003);
+    const blade = mesh(bg, fm.steel);
+    blade.rotation.y = Math.PI / 2; blade.position.set(0, -0.2, 0.06);
+    const handle = mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.13, 14), fm.apron); handle.position.set(0, -0.03, -0.03); handle.rotation.x = 0.15;
+    clv.add(blade, handle);
+    for (const y of [-0.06, 0.0]) { const r = mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.042, 8), fm.steel); r.rotation.z = Math.PI / 2; r.position.set(0, y - 0.0, -0.03); clv.add(r); }
+  }
+
+}
+
+// the baked body on his joints (tools/art/foreman.py): the flayed man under the stretched face. Everything the old body
+// hung on the joints goes, except what he carries, the apron, and the two points of light in his eye holes
+export function realForeman(F, fm, mats) {
+  F.root.userData.poseR = true;
+  const { root, hips, torso, neck, head, jaw, legs, arms, hook, eyes, keep } = F, stay = new Set([...eyes, ...keep]);
+  const clv = arms[0].hand.children.find((c) => c.isGroup && c !== hook);
+  toolsOn(arms, hook, fm);
+  for (const j of [torso, neck, head, jaw, ...legs.flatMap((l) => [l.thigh, l.knee]), ...arms.flatMap((a) => [a.sh, a.el, a.hand])]) for (const c of j.children.slice()) if (c.isMesh && !stay.has(c)) j.remove(c);
+  for (const g of [hook, clv]) if (g) { bakeLocal(g); g.position.set(0, -0.075, 0.03); } // into the closed fingers
+  const I = ART.info.foreman, at = { root: hips, torso, neck, head, jaw, shR: arms[0].sh, elR: arms[0].el, handR: arms[0].hand, shL: arms[1].sh, elL: arms[1].el, handL: arms[1].hand, hipR: legs[0].thigh, kneeR: legs[0].knee, hipL: legs[1].thigh, kneeL: legs[1].knee };
+  mats.fmBody ||= { skin: artMaterial('foreman', { flesh: 0.4, alpha: 1, env: 1, side: THREE.DoubleSide }), rags: artMaterial('foremant', { alpha: 1, side: THREE.DoubleSide }) };
+  const joints = I.joints.map((n) => at[n]), ball = new THREE.Sphere(new THREE.Vector3(0, 1.3, 0), 2);
+  const body = skinOn(ART.geo['foreman.foreman'], mats.fmBody.skin, joints, I.inv, ball); root.add(body);
+  root.add(skinOn(ART.geo['foreman.trousers'], mats.fmBody.rags, body.skeleton, null, ball));
+  if (body.geometry.morphAttributes.position) { body.updateMorphTargets(); body.morphTargetInfluences.fill(1); }
+  (I.eyes || [[-0.05, 0.08, 0.13], [0.05, 0.08, 0.13]]).forEach((p, i) => { const e = eyes[i]; e.position.fromArray(p); e.scale.setScalar(0.5); });
+  strapsOn(torso);
+  return (j, k) => { if (body.morphTargetInfluences) body.morphTargetInfluences[j] = Math.min(1, k); };
+}
+
 export function remasterForeman(F, fm, mats) {
   F.root.userData.poseR = true;
   const { torso, head, jaw, legs, arms, hook } = F;
@@ -130,21 +196,7 @@ export function remasterForeman(F, fm, mats) {
   const slit = mesh(new THREE.CapsuleGeometry(0.012, 0.16, 4, 10), mat.wet); slit.rotation.z = 0.3; slit.position.set(-0.03, 0.26, 0.125); slit.scale.z = 0.4;
   torso.add(slit);
 
-  // ---------- the apron's straps: up from the bib, over each shoulder, crossed down the back to the waist tie ----------
-  for (const c of torso.children.slice()) if (c.isMesh && c.geometry.type === 'BoxGeometry' && c.geometry.parameters.height === 0.4) torso.remove(c);
-  // heavy oiled-tan leather, wide enough to read from across a room, a buckle where each one meets the bib
-  const strapM = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.55, metalness: 0 });
-  const buckleM = new THREE.MeshStandardMaterial({ color: 0x8a7650, roughness: 0.35, metalness: 1 });
-  for (const s of [-1, 1]) {
-    const o = s > 0 ? 0.006 : 0; // one lies over the other where they cross
-    torso.add(strap([[s * 0.235, 0.672, 0.118], [s * 0.205, 0.74, 0.106], [s * 0.172, 0.8, 0.062], [s * 0.162, 0.835, -0.008], [s * 0.156, 0.805, -0.09],
-      [s * 0.138, 0.7, -0.155 - o], [s * 0.06, 0.52, -0.185 - o], [-s * 0.06, 0.36, -0.178 - o], [-s * 0.17, 0.2, -0.135 - o], [-s * 0.215, 0.16, -0.1]], 0.046, strapM, 0.011));
-    const bk = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0045, 8, 4), buckleM); // a square buckle
-    bk.rotation.set(-0.25, 0, Math.PI / 4); bk.position.set(s * 0.235, 0.672, 0.124); torso.add(bk);
-  }
-  torso.add(strap([[0.272, 0.15, 0.1], [0.255, 0.15, 0.01], [0.2, 0.15, -0.09], [0.1, 0.15, -0.135], [0, 0.15, -0.143], [-0.1, 0.15, -0.135], [-0.2, 0.15, -0.09], [-0.255, 0.15, 0.01], [-0.272, 0.15, 0.1]], 0.04, strapM, 0.01));
-  const knot = mesh(new THREE.SphereGeometry(0.026, 12, 8), strapM); knot.scale.set(1.3, 0.9, 0.7); knot.position.set(0, 0.15, -0.152); torso.add(knot);
-  for (const s of [-1, 1]) torso.add(strap([[0, 0.15, -0.155], [s * 0.025, 0.08, -0.157], [s * 0.035, -0.02, -0.152], [s * 0.03, -0.1, -0.148]], 0.032, strapM, 0.008));
+  strapsOn(torso);
 
   // ---------- arms: long, wasted, tendons standing out on the forearms ----------
   for (const { sh, el, hand } of arms) {
@@ -173,29 +225,7 @@ export function remasterForeman(F, fm, mats) {
     const tn = mesh(new THREE.ConeGeometry(0.006, 0.03, 8), mat.nail); tn.position.y = -0.1; tn.rotation.x = Math.PI; th.add(tn);
   }
 
-  // ---------- the hook: a point, a wrapped grip ----------
-  if (hook) {
-    const tip = mesh(new THREE.ConeGeometry(0.016, 0.06, 12), fm.steel);
-    tip.position.set(0.128, -0.31, 0); tip.rotation.z = -0.6;
-    hook.add(tip);
-    for (let i = 0; i < 6; i++) { const w = mesh(new THREE.TorusGeometry(0.031, 0.006, 6, 16), fm.apron); w.rotation.x = Math.PI / 2; w.position.y = 0.05 - i * 0.02; hook.add(w); }
-  }
-  // ---------- the cleaver: a real blade with a hanging hole and a riveted handle ----------
-  const clv = arms[0].hand.children.find((c) => c.isGroup && c.children.some((m) => m.isMesh && m.geometry.type === 'BoxGeometry'));
-  if (clv) {
-    for (const c of clv.children.slice()) if (c.isMesh) clv.remove(c);
-    const sh = new THREE.Shape();
-    sh.moveTo(-0.08, 0.15); sh.lineTo(0.06, 0.15); sh.quadraticCurveTo(0.085, 0.15, 0.085, 0.12); sh.lineTo(0.08, -0.14); sh.quadraticCurveTo(0.075, -0.155, 0.05, -0.155); sh.lineTo(-0.08, -0.15); sh.lineTo(-0.08, 0.15);
-    const hole = new THREE.Path(); hole.absarc(0.045, 0.11, 0.014, 0, Math.PI * 2, true); sh.holes.push(hole);
-    const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2, curveSegments: 16 });
-    bg.translate(0, 0, -0.003);
-    const blade = mesh(bg, fm.steel);
-    blade.rotation.y = Math.PI / 2; blade.position.set(0, -0.2, 0.06);
-    const handle = mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.13, 14), fm.apron); handle.position.set(0, -0.03, -0.03); handle.rotation.x = 0.15;
-    clv.add(blade, handle);
-    for (const y of [-0.06, 0.0]) { const r = mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.042, 8), fm.steel); r.rotation.z = Math.PI / 2; r.position.set(0, y - 0.0, -0.03); clv.add(r); }
-  }
-
+  toolsOn(arms, hook, fm);
   // ---------- the face: stitched seams, torn lips, wet sockets ----------
   const lines = [
     [[0, 1.25], [0, 0.95], [0, 0.65], [0.02, 0.35]], // down the middle of the forehead

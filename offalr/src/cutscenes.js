@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { createForemanMesh, poseForeman } from './monster.js';
 import { makeBody, openChest, mesh, decal, severedArm, severedHead, meatChunk, makeLamp, stump, makeLift, makeCarcass, bucket, butcherTable } from './props.js';
 import { pipeRun, conveyor, packTable, forklift, crateStack } from './props2.js';
+import { twin, looseHead, hasArt, ART } from './bodies.js';
 import { heart, liver, lung, stomach, kidney, guts, eyeball, organSet, splitBody, BodyFire, shotgun, packTray, car } from './cutkit.js';
 import { canvas, themeMaterials } from './textures.js';
 import { makeRng } from './rng.js';
@@ -2160,6 +2161,7 @@ export class Cutscene {
   }
   // his fingers (the remastered hand: four long ones off the palm) closed by k (0 open as built, 1 a fist)
   fist(j, k) {
+    if (this.him.fist) { this.him.fist(j, k); return; }
     for (const c of this.him.arms[j].hand.children) {
       if (!c.isGroup || Math.abs(c.position.y + 0.07) > 0.002) continue;
       if (c.userData.curl0 === undefined) c.userData.curl0 = c.rotation.x;
@@ -2568,7 +2570,7 @@ export class Cutscene {
     this.lip = new THREE.Plane(V(-1, 0, 0), -0.42);
     const red = new THREE.MeshStandardMaterial({ color: 0x3a0503, roughness: 0.4, side: THREE.BackSide, clippingPlanes: [this.lip] });
     const ms = []; you.root.traverse((o) => { if (o.isMesh) ms.push(o); });
-    for (const o of ms) { o.material = Object.assign(o.material.clone(), { clippingPlanes: [this.lip] }); o.add(new THREE.Mesh(o.geometry, red)); }
+    for (const o of ms) { o.material = Object.assign(o.material.clone(), { clippingPlanes: [this.lip] }); o.add(twin(o, red)); }
     s.add(you.root);
     // him, at your feet, facing the machine
     this.him.root.position.set(-3.25, 0, 0); this.him.root.rotation.y = Math.PI / 2;
@@ -2904,6 +2906,7 @@ export class Cutscene {
     // a copy of it clipped the other way, which comes away whole
     this.cutY = 2; // (well above the head until the second blow)
     this.skullLow = new THREE.Plane(); this.capHigh = new THREE.Plane();
+    const loose = you.body ? looseHead(you)[0] : null; // (the real head: a rigid piece of its own, to be sawn)
     you.head.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(you.head.matrixWorld).invert(), top = [];
     you.head.traverse((o) => { if (o.isMesh && new THREE.Box3().setFromObject(o).applyMatrix4(inv).max.y > 0.165) top.push(o); });
@@ -2914,7 +2917,7 @@ export class Cutscene {
       o.updateMatrixWorld(true); copy.matrix.copy(inv).multiply(o.matrixWorld); copy.matrix.decompose(copy.position, copy.quaternion, copy.scale); this.cap.add(copy);
       o.material = Array.isArray(o.material) ? o.material.map((mt) => keep(mt, this.skullLow)) : keep(o.material, this.skullLow);
     }
-    let skull = null; for (const c of you.head.children) if (c.isMesh && Math.abs(c.position.y - 0.1) < 0.02 && (!skull || c.geometry.boundingSphere?.radius > skull.geometry.boundingSphere?.radius)) skull = c;
+    let skull = loose; if (!skull) for (const c of you.head.children) if (c.isMesh && Math.abs(c.position.y - 0.1) < 0.02 && (!skull || c.geometry.boundingSphere?.radius > skull.geometry.boundingSphere?.radius)) skull = c;
     const inner = mesh(skull.geometry, new THREE.MeshStandardMaterial({ color: 0x8a2018, roughness: 0.3, side: THREE.BackSide, clippingPlanes: [this.skullLow] }));
     inner.position.copy(skull.position); inner.scale.copy(skull.scale); you.head.add(inner); // the wet inside of the bone
     const capIn = mesh(skull.geometry, new THREE.MeshStandardMaterial({ color: 0xd8ccb4, roughness: 0.6, side: THREE.BackSide, clippingPlanes: [this.capHigh] }));
@@ -2927,6 +2930,7 @@ export class Cutscene {
     this.cleaver(true);
   }
   makeBrain() {
+    if (hasArt('brain')) { const g = new THREE.Group(), q = mesh(ART.geo.brain, this.mats.gore || this.mats.meat); q.scale.setScalar(0.96); g.add(q); return g; }
     const g = new THREE.SphereGeometry(1, 64, 40), p = g.attributes.position, v = V(0, 0, 0);
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i);

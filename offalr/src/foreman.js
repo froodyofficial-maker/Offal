@@ -4,7 +4,8 @@
 // black cord and weeping from the eye holes, wet striated muscle, a leather apron soaked from the waist
 // down, yellowed teeth in raw gums, and a hook and cleaver gone brown with rust and old blood.
 import * as THREE from 'three';
-import { remasterForeman, poseRemaster } from './foremanr.js';
+import { remasterForeman, realForeman, poseRemaster } from './foremanr.js';
+import { hasArt } from './bodies.js';
 import { limb, mesh } from './props.js';
 import { canvas, splat, drip, handprint, smear, BLOOD } from './textures.js';
 import { makeRng } from './rng.js';
@@ -324,8 +325,9 @@ export function createForemanMesh(mats) {
   cleaverG.add(blade);
   arms[0].hand.add(cleaverG);
 
-  if (THREE.REMASTERED) THREE.ownRandom(() => remasterForeman({ root, torso, head, jaw, legs, arms, hook, eyes, keep: [apron.mesh] }, fm, mats)); // the remaster's body on the same rig
+  let fist = null;
+  if (THREE.REMASTERED) THREE.ownRandom(() => { const F = { root, hips, torso, neck, head, jaw, legs, arms, hook, eyes, keep: [apron.mesh] }; if (hasArt('foreman.foreman')) fist = realForeman(F, fm, mats); else remasterForeman(F, fm, mats); }); // the remaster's body on the same rig
   root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   apron.update({ torso, legs, hips }); // shaped once now, in case something shows him before posing him
-  return { root, hips, torso, neck, head, jaw, legs, arms, eyes, hook, apron, poseR: THREE.REMASTERED ? poseRemaster : null };
+  return { root, hips, torso, neck, head, jaw, legs, arms, eyes, hook, apron, fist, poseR: THREE.REMASTERED ? poseRemaster : null };
 }

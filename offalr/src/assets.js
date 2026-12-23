@@ -56,7 +56,7 @@ function prepare(scene) {
 export function loadAssets() {
   const loader = new GLTFLoader();
   const jobs = MODELS.map((n) => loader.loadAsync(url(`models/${n}.glb`)).then((g) => { models[n] = prepare(g.scene); }, (e) => globalThis.console.warn('asset', n, e)));
-  for (const n of PHOTOS) jobs.push(new Promise((ok) => {
+  if (!THREE.REMASTERED) for (const n of PHOTOS) jobs.push(new Promise((ok) => {
     const img = new globalThis.Image();
     img.onload = () => { photos[n] = img; ok(); };
     img.onerror = () => { globalThis.console.warn('asset', n); ok(); };
