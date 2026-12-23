@@ -37,8 +37,8 @@ const STORY = [
     size: 44, rooms: 14, tags: 5, hunters: 1, puzzles: ['sluices'] },
   { name: 'EVISCERATION', quote: 'Everything that is inside comes out here. He has started listening for you.', lamp: 0xff8070, fog: 0x070000,
     size: 46, rooms: 14, tags: 5, hunters: 2, puzzles: ['fuses', 'keypad'] },
-  { name: 'ADMINISTRATION', quote: 'Somebody up here signed off on all of it. Every quarter. In triplicate.', lamp: 0xfff0c8, fog: 0x050402, theme: 'offices',
-    size: 48, rooms: 15, tags: 5, hunters: 2, puzzles: ['keycard'] },
+  { name: 'THE FARMHOUSE', quote: 'There is a front door down here. It’s the one from Route 9. He won’t go in. You can hear her humming.', lamp: 0xffc890, fog: 0x060402, theme: 'offices',
+    size: 48, rooms: 15, tags: 5, hunters: 2, puzzles: ['keycard'], mother: true, deadLamps: 0.42 }, // (the theme key is an old name: this is the farm. mother.js)
   { name: 'THE PROCESSING LINE', quote: 'The belts stopped in 1998. Nobody told the meat.', lamp: 0xffcf90, fog: 0x070403, theme: 'processing',
     size: 50, rooms: 14, tags: 6, hunters: 2, puzzles: ['scale', 'keypad'] },
   { name: 'DEEP FREEZE', quote: 'Minus twenty. The meat is racked to the ceiling, and some of it is wrapped like people.', lamp: 0xd8ecff, fog: 0x0c1014, theme: 'freezer',
@@ -53,7 +53,7 @@ const STORY = [
     pool: ['line', 'pens', 'packing', 'butcher', 'mincer', 'wash', 'racks', 'line', 'packing', 'pens', 'vats', 'mincer', 'butcher', 'wash', 'racks', 'line'] }, // (every work area a different job: the kill line, the pens, packing, boning, mincing, wash-down, the chill store)
 ];
 
-const DEEP = ['THE COLD ROOM', 'OFFAL PIT', 'BONE YARD', 'THE QUIET LINE', 'HIS OFFICE', 'FURTHER DOWN', 'WHERE THE DRAINS GO'];
+const DEEP = ['THE COLD ROOM', 'OFFAL PIT', 'BONE YARD', 'THE QUIET LINE', 'ROUTE 9', 'FURTHER DOWN', 'WHERE THE DRAINS GO'];
 const DEEP_QUOTES = [
   'There are no more floors on the plans.',
   'You can hear the line still running somewhere below.',
@@ -66,7 +66,7 @@ const DEEP_QUOTES = [
 export const THEMES = {
   plant: { tint: [1, 1, 1] },
   morgue: { tint: [0.9, 1.0, 1.06], lamp: 0xe8f2ff, fog: 0x050608, label: 'HOSPITAL WING' },
-  offices: { tint: [1.06, 1.0, 0.86], lamp: 0xfff0c8, fog: 0x050402, label: 'ADMINISTRATION' },
+  offices: { tint: [1.05, 0.98, 0.86], lamp: 0xffc890, fog: 0x060402, label: 'THE FARMHOUSE' },
   sewer: { tint: [0.95, 1.0, 0.86], lamp: 0xe8e0b0, fog: 0x040504, fogBoost: 0.008, label: 'THE DRAINS' },
   freezer: { tint: [0.84, 0.95, 1.14], lamp: 0xd8ecff, fog: 0x0c1014, fogBoost: 0.015, label: 'DEEP FREEZE' },
   processing: { tint: [1.06, 0.98, 0.86], lamp: 0xffcf90, fog: 0x070403, label: 'PROCESSING LINE' },
@@ -75,7 +75,7 @@ export const THEMES = {
 const THEME_PUZZLES = { morgue: ['drawers'], offices: ['keycard'], sewer: ['sluices'], freezer: ['meatkey'], processing: ['scale'] };
 
 // before B1: the office at the bottom of the building where you were hired. No tags, no Foreman, one notice.
-const INTRO = { name: 'THE HIRING OFFICE', quote: 'You answered an advertisement. Good pay. Nights. No experience necessary.', lamp: 0xe4f4e0, fog: 0x030504, label: 'SUB-LEVEL', theme: 'offices' };
+const INTRO = { name: 'THE CHANGING ROOM', quote: 'You answered an advertisement. Good pay. Nights. Hang your clothes up with the others.', lamp: 0xe4f4e0, fog: 0x030504, label: 'SUB-LEVEL', theme: 'offices' };
 
 export function floorInfo(depth, mode = 'story') {
   if (depth === 0) return { ...INTRO };
@@ -115,7 +115,7 @@ export function difficulty(depth, mode = 'story', rng = Math.random, diffKey = '
   if (depth === 0) return { ...base, ...pace, batteries: 0, size: 14, rooms: 4, tags: 0, hunters: 0, puzzles: ['notice'], adrenaline: 0, gore: 0, screamers: 0, deadLamps: 0.1, theme: 'offices', intro: true };
   if (mode === 'story') {
     const f = STORY[Math.min(depth, STORY_FLOORS) - 1];
-    return { ...base, ...pace, batteries: batteriesFor(f.size, diffKey), size: f.size, rooms: f.rooms, tags: f.tags, hunters: f.hunters, puzzles: f.puzzles.slice(), finale: !!f.finale, chain: !!f.chain, hall: !!f.hall, storeys: !!f.storeys, width: f.width || 0, ceil: f.ceil || 0,
+    return { ...base, ...pace, batteries: batteriesFor(f.size, diffKey), size: f.size, rooms: f.rooms, tags: f.tags, hunters: f.hunters, puzzles: f.puzzles.slice(), finale: !!f.finale, mother: !!f.mother, chain: !!f.chain, hall: !!f.hall, storeys: !!f.storeys, width: f.width || 0, ceil: f.ceil || 0,
       fogBoost: (f.fogBoost || 0) + ((THEMES[f.theme || 'plant'] || {}).fogBoost || 0), deadLamps: f.deadLamps ?? base.deadLamps, theme: f.theme || 'plant', pool: f.pool, glass: f.glass || 0 };
   }
   // overtime: endless, and the puzzles are a lottery
@@ -135,6 +135,7 @@ export function difficulty(depth, mode = 'story', rng = Math.random, diffKey = '
   return {
     ...base,
     ...pace,
+    mother: theme === 'offices',
     theme,
     size: Math.min(26 + d * 4, 50),
     batteries: batteriesFor(Math.min(26 + d * 4, 50), diffKey),

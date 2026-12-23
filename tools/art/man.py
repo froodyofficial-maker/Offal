@@ -79,9 +79,10 @@ binv = np.linalg.inv(bm); toj = lambda X, w=1: X @ binv[:3, :3].T + binv[:3, 3] 
 # ---- the files ----
 W8 = b.W; body_t = b.tri; vis = b.W[:, [J.index(q) for q in ('head', 'jaw', 'neck', 'handL', 'handR')]].sum(1)[b.tri].mean(1) > .3; vis |= b.part > 0; low = V[b.tri][..., 1].mean(1) < ank + .05
 full = lighten(V, b.tri, (h.T, b.tuv), b.W, .5, b.N); seen = lighten(V, b.tri[vis], (h.T, b.tuv[vis]), b.W, .62, b.N); tb = b.tri; front = (V[tb][..., 2].mean(1) > -.02) & (b.W[:, [J.index('torso'), J.index('root')]].sum(1)[tb].mean(1) > .5) & (V[tb][..., 1].mean(1) > rootY - .02); opn = lighten(V, tb[vis | front], (h.T, b.tuv[vis | front]), b.W, .62, b.N); cl = lighten(g['V'], g['T'], (h.T, g['TU']), b.W[g['used']], .75)
+LO = {'skin_lo': attrs(lighten(V, b.tri, (h.T, b.tuv), b.W, .13, b.N)), 'seen_lo': attrs(lighten(V, b.tri[vis], (h.T, b.tuv[vis]), b.W, .11, b.N)), 'open_lo': attrs(lighten(V, tb[vis | front], (h.T, b.tuv[vis | front]), b.W, .12, b.N)), 'cloth_lo': attrs(lighten(g['V'], g['T'], (h.T, g['TU']), b.W[g['used']], .2))} # from across a room
 bo = {'POSITION': toj(bV[bT].reshape(-1, 3)), 'NORMAL': toj(vnormals(bV, bT)[bT].reshape(-1, 3), 0), 'TEXCOORD_0': np.stack([buv[:, 0], 1 - buv[:, 1]], 1)}
 kk, first, inv = np.unique(np.concatenate([np.round(v_ * 1e5) for v_ in (bo['POSITION'], bo['TEXCOORD_0'])], 1), axis=0, return_index=True, return_inverse=True); bo = {a: v_[first] for a, v_ in bo.items()}; bo['index'] = inv.reshape(-1, 3)
-glb.write(n + '.glb', {'skin': attrs(full), 'seen': attrs(seen), 'open': attrs(opn), 'cloth': attrs(cl), 'boot': bo}, extras={'joints': J, 'bind': [m.T.ravel().round(6).tolist() for m in b.B]})
+glb.write(n + '.glb', {'skin': attrs(full), 'seen': attrs(seen), 'open': attrs(opn), 'cloth': attrs(cl), 'boot': bo, **LO}, extras={'joints': J, 'bind': [m.T.ravel().round(6).tolist() for m in b.B]})
 np.savez(out + '/man_ref.npz', V=V, tri=b.tri[b.part == 0], B=b.B, N=b.N, W=b.W)
 print('tris: whole', len(full['tri']), 'head+hands', len(seen['tri']), 'coveralls', len(cl['tri']), 'boot', len(bT))
 if proof:

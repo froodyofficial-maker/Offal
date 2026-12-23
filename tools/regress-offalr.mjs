@@ -4,13 +4,16 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const p = await b.newPage({ viewport: { width: 480, height: 300 } });
 const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push('console: ' + m.text()));
 await p.goto('http://localhost:8090/offalr/'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(600); await p.click('#warn');
+// --part=1/4: every fourth check, so four of these can run side by side
+const [part, parts] = ((process.argv.find((a) => a.startsWith('--part=')) || '--part=1/1').slice(7)).split('/').map(Number); let nth = 0;
 const res = [];
 const check = async (name, fn, arg) => {
+  if (nth++ % parts !== part - 1) return;
   const n = errs.length;
   let r;
   try { r = await p.evaluate(fn, arg); } catch (e) { r = { ok: false, why: e.message.split('\n')[0] }; }
   const ok = r && r.ok && errs.length === n;
-  res.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${r && r.info ? '  ' + r.info : ''}${!ok ? '  ' + ((r && r.why) || '') + ' ' + errs.slice(n).join(' | ').slice(0, 300) : ''}`);
+  const line = (`${ok ? 'PASS' : 'FAIL'}  ${name}${r && r.info ? '  ' + r.info : ''}${!ok ? '  ' + ((r && r.why) || '') + ' ' + errs.slice(n).join(' | ').slice(0, 300) : ''}`); res.push(line); console.log(line);
 };
 // a run up to play, ghosted so nothing kills the pass mid-check
 const enter = `(mode, floor, diff) => { const o = window.__offal; o.G.state = 'menu'; o.startRun(mode, true, diff || 'normal', { floor }); let k = 0; while (o.G.state === 'transition' && k++ < 900) (o.G.warming = false, o.updateTransition(0.05)); o.G.dev = { ghost: true }; o.player.inLift = false; return o.G.state; }`;
@@ -44,10 +47,23 @@ await check('scale: over the target opens it', new Function(`const enter = ${ent
   const all = sc || Object.values(o.G.puzzles).flat().find((q) => q && q.cuts); if (!all) return { ok: false, why: 'no scale on B7' };
   const heavy = all.cuts.slice().sort((a, b) => b.w - a.w); all.carry = heavy.slice(0, 2); all.put(); while (!all.done && heavy.length > 2) { all.carry = heavy.splice(2, 2); all.put(); }
   return { ok: all.done && all.total >= all.target, info: all.total + '/' + all.target };`));
-for (const id of ['rope', 'exit', 'grinder', 'fan', 'eaten', 'rack', 'process']) {
+for (const id of ['rope', 'exit', 'grinder', 'fan', 'eaten', 'rack', 'torn', 'minced', 'packed', 'beaten', 'brains', 'smoke', 'forklift', 'mother', 'process']) {
   await check(`cutscene ${id}`, new Function('id', `const o = window.__offal; if (o.G.replay) { o.G.replay.dispose(); o.G.replay = null; } o.G.state = 'menu'; o.startReplay(id); const cs = o.G.replay; let k = 0, done = false;
     while (!done && k++ < 1200) done = cs.update(1 / 30); const t = cs.t; cs.dispose(); o.G.replay = null; o.G.state = 'menu'; return { ok: done, info: t.toFixed(1) + 's' };`), id);
 }
+// ---- the farmhouse, the work stations, the shard ----
+await check('B6: Mother hears you move when she listens, and only then', new Function(`const enter = ${enter}; enter('story', 6); const o = window.__offal, G = o.G, h = G.hunters[0]; if (!h || !h.mother) return { ok: false, why: 'no Mother' }; G.dev = null; G.lockerScare = false;
+  const pl = o.player, r = G.L.rooms[1]; const put = () => { pl.pos.set((r.cx + 0.5) * 2, 0, (r.cy + 0.5) * 2); h.pos.copy(pl.pos); h.pos.x += 7; };
+  put(); h.setState('patrol'); h.until = 99; pl.moving = true; h.update(1 / 30, 0); const deaf = h.state === 'patrol';
+  put(); h.setState('listen'); h.need = 4; h.moved = 0; h.given = 0; pl.moving = false; for (let i = 0; i < 60; i++) h.update(1 / 30, i / 30); const still = h.state === 'listen';
+  h.setState('patrol'); h.setState('listen'); h.moved = 0; h.given = 0; h.need = 4; G.humKey = true; for (let i = 0; i < 60 && h.state === 'listen'; i++) h.update(1 / 30, i / 30); const hummed = h.state === 'patrol'; G.humKey = false;
+  put(); h.setState('listen'); h.moved = 0; h.given = 0; h.need = 4; pl.moving = true; for (let i = 0; i < 60 && h.state === 'listen'; i++) h.update(1 / 30, i / 30); const heard = h.state === 'chase'; pl.moving = false;
+  return { ok: deaf && still && hummed && heard, info: [deaf, still, hummed, heard].join() };`));
+await check('Look Busy: six good cuts and he moves on; two misses and he has you', new Function(`const enter = ${enter}; enter('story', 3); const o = window.__offal, G = o.G, b = G.busy, h = G.hunters[0]; if (!b.list.length) return { ok: false, why: 'no stations' }; G.dev = null; const none = () => false, no = new Set();
+  const go = (s) => { h.setState('patrol'); h.busyCalm = 0; b.start(s); b.now.t = 1; h.pos.copy(s.back); h.setState('chase'); h.update(1 / 30, 0); return b.now.boss === h; };
+  const s = b.list[0], came = go(s); let k = 0; while (b.now && k++ < 3000) { b.update(1 / 60, none, no); if (b.now && Math.abs(b.now.k - b.now.zone) < 0.02) b.chop(true); if (b.now) h.update(1 / 60, k / 60); } const fooled = s.used && h.state === 'patrol' && G.state === 'play';
+  const s2 = b.list[1] || Object.assign(s, { used: false }); go(s2); k = 0; while (b.now && k++ < 3000) { b.update(1 / 60, none, no); if (b.now && Math.abs(b.now.k - b.now.zone) > 0.3) b.chop(true); }
+  const caught = G.state !== 'play'; G.state = 'menu'; return { ok: came && fooled && caught, info: [came, fooled, caught].join() + ' stations ' + b.list.length };`));
 // (Play as the Foreman is gone from the game)
 await check('B10: jobs unlock one after another', new Function(`const enter = ${enter}; enter('story', 10); const o = window.__offal, pz = o.G.puzzles;
   const order = pz.list.map((x) => x.kind).join(','), br = pz.get('breakers');
@@ -66,6 +82,6 @@ await check('story ending plays through', new Function(`const enter = ${enter}; 
   return new Promise((r) => setTimeout(r, 1700)).then(() => { if (!o.G.cutscene) return { ok: false, why: 'no ending film' }; let k = 0; while (o.G.state === 'endcine' && k++ < 3000) o.updateEndCine(1 / 30);
   return { ok: o.G.state === 'ending' && o.save.story.done >= 1, info: 'state ' + o.G.state }; });`));
 await p.waitForTimeout(500);
-console.log(res.join('\n'));
+console.log(res.filter((l) => l.startsWith('FAIL')).length + ' FAIL of ' + res.length);
 console.log(errs.length ? 'ERRORS:\n' + [...new Set(errs)].slice(0, 8).join('\n') : 'no page errors');
 await b.close();

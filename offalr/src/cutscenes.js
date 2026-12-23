@@ -18,13 +18,16 @@ import { createForemanMesh, poseForeman } from './monster.js';
 import { makeBody, openChest, mesh, decal, severedArm, severedHead, meatChunk, makeLamp, stump, makeLift, makeCarcass, bucket, butcherTable } from './props.js';
 import { pipeRun, conveyor, packTable, forklift, crateStack } from './props2.js';
 import { twin, looseHead, hasArt, ART } from './bodies.js';
+import { motherBody, poseMother } from './mother.js';
+import { laidTable, lampOil, range as stoveRange } from './farm.js';
+import { surface } from './surf.js';
 import { heart, liver, lung, stomach, kidney, guts, eyeball, organSet, splitBody, BodyFire, shotgun, packTray, car } from './cutkit.js';
 import { canvas, themeMaterials } from './textures.js';
 import { makeRng } from './rng.js';
 
-export const CUTSCENES = ['rope', 'exit', 'grinder', 'fan', 'eaten', 'rack', 'torn', 'minced', 'packed', 'beaten', 'brains', 'smoke', 'forklift'];
+export const CUTSCENES = ['rope', 'exit', 'grinder', 'fan', 'eaten', 'rack', 'torn', 'minced', 'packed', 'beaten', 'brains', 'smoke', 'forklift', 'mother'];
 // films that only belong on one floor: the forklift is on the factory floor (B10)
-export const FLOOR_FILM = { forklift: 'hall' };
+export const FLOOR_FILM = { forklift: 'hall', mother: 'mother' };
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
@@ -752,6 +755,30 @@ export class Cutscene {
     this.audio.cutLoops();
     this.audio.hush();
     this.scene.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
+  }
+
+  // ---------- supper: B6 ----------
+  // your eyes. You're in John's chair. Dad and Eddie have been at the table a long time. She's been keeping it warm.
+  motherBuild() {
+    this.dur = 13.2; const s = this.scene, m = this.mats; room(s, m, 7, 7, 2); s.fog.density = 0.07; this.him.root.visible = false;
+    const swap = new Map([[m.ceil, surface('cfarm', 'c')], ...m.walls.map((w) => [w, surface('farm0')]), ...m.floors.map((f) => [f, surface('ffarm', 'f')])]); s.traverse((o) => { if (o.isMesh && swap.has(o.material)) o.material = swap.get(o.material); });
+    let sd = 5; const rng = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); const tb = laidTable(m, rng, 2.4); s.add(tb); const ol = lampOil(m); ol.position.set(0.65, 0.78, 0.1); s.add(ol); const st = stoveRange(m); st.position.set(1.9, 0, 3.2); st.rotation.y = Math.PI; s.add(st);
+    const sit = (x, z, ry, cl) => { const b = makeBody(m, rng, { dead: true, cloth: cl, skin: m.skinGrey }); b.root.position.set(x, 0.56, z); b.root.rotation.set(0.05, ry, 0); b.legs.forEach((l) => { l.rotation.x = -1.42; l.userData.knee.rotation.x = 1.4; }); b.arms.forEach((a, i) => { a.rotation.set(-0.95, 0, (i ? 1 : -1) * 0.12); a.userData.el.rotation.x = -0.55; }); b.head.rotation.set(0.55, 0.1, 0.22); b.jaw.rotation.x = 0.5; s.add(b.root); return b; };
+    this.dad = sit(-1.52, 0, Math.PI / 2, m.coverall2); this.ed = sit(-0.29, 0.86, Math.PI, m.coverall);
+    const L = new THREE.SpotLight(0xffb070, 26, 8, 1.0, 0.7, 1.4); L.position.set(0.5, 2.7, 0.2); L.target.position.set(-0.2, 0.7, 0); L.castShadow = true; L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -0.001; s.add(L, L.target); this.lamp = L; const fire = new THREE.PointLight(0xff5a20, 5, 6, 1.4); fire.position.set(1.6, 1.0, 2.4); s.add(fire); s.userData.vol = [L];
+    this.mo = motherBody(m); s.add(this.mo.root); this.served = liver(m); this.served.scale.setScalar(0.8); this.served.visible = false; s.add(this.served); this.audio.setDepth && 0;
+  }
+  motherUpdate(dt) {
+    const t = this.t, c = this.cam, b = this.mo, P = (list) => { let i = 0; while (i < list.length - 1 && t >= list[i + 1][0]) i++; const a = list[i], n = list[i + 1] || a, k = n === a ? 0 : (t - a[0]) / (n[0] - a[0]); return [a[1] + (n[1] - a[1]) * k, a[2] + (n[2] - a[2]) * k]; };
+    this.blackout = t < 1.1 ? 1 - ease(t / 1.1) : t > 12.75 ? 1 : 0; this.fear = 0.3 + 0.5 * clamp01(t / 10); this.lamp.intensity = 26 * (0.85 + 0.15 * Math.sin(t * 9) * Math.sin(t * 5.3)) * (t > 7.7 && t < 8.0 ? 0.1 : 1);
+    // she comes from the stove, round behind Eddie, along the wall, and stops at your shoulder
+    const [x, z] = P([[0, 1.9, 2.3], [2.2, 1.2, 1.75], [4.6, -1.5, 1.65], [6.2, -2.2, 0.2], [7.6, -1.15, -1.05], [8.1, -0.92, -0.98], [14, -0.92, -0.98]]), mv = t < 8.0; const px = this._x ?? x, pz = this._z ?? z; const sp = Math.hypot(x - px, z - pz) / Math.max(dt, 1e-3); if (mv && sp > 0.05) this._y = Math.atan2(x - px, z - pz); this._x = x; this._z = z; this.g = (this.g || 0) + sp * dt * 4.2;
+    const eye = V(-0.29, 1.17 + Math.sin(t * 1.4) * 0.006, -1.0), lean = ease((t - 8.0) / 1.2), bite = ease((t - 11.5) / 0.35); b.root.position.set(x, 0, z); let y = this._y ?? 0; if (t > 7.4) { const q = Math.atan2(eye.x - x, eye.z - z); let d = q - y; d = Math.atan2(Math.sin(d), Math.cos(d)); y += d * ease((t - 7.4) / 0.7); } b.root.rotation.y = y;
+    poseMother(b, { gait: this.g, speed: mv ? sp : 0, mode: 'walk', t, jawOpen: 0.05 + bite * 1.1, cock: Math.sin(t * 0.8) * 0.12 + lean * 0.45, twitch: bite ? this.twitch(0.35 * bite) : null }); b.torso.rotation.x = 0.16 + lean * 0.42; b.neck.rotation.x = 0.1 - lean * 0.2; if (t > 8.6) { b.arms[1].sh.rotation.set(-1.15, 0, 0.1); b.arms[1].el.rotation.x = -0.5; }
+    const hp = b.head.getWorldPosition(V(0, 0, 0)), look = t < 2.4 ? V(0.2, 0.85, 0.8) : t < 7.2 ? V(x, 1.35, z).lerp(V(-0.3, 1.0, 0.8), 0.35) : t < 9.0 ? V(-0.29, 0.62, -0.2).lerp(V(-0.29, 0.8, -0.3), 0.5) : hp.clone().add(V(0, 0.09, 0)); this.lk = this.lk ? this.lk.lerp(look, Math.min(1, dt * (t > 9 ? 6 : 2.6))) : look.clone();
+    c.position.copy(eye); if (bite) c.position.lerp(hp.clone().add(eye.clone().sub(hp).normalize().multiplyScalar(0.3)).add(V(0, 0.05, 0)), bite * 0.8); c.lookAt(this.lk); c.fov = 66 - bite * 10; c.updateProjectionMatrix();
+    this.at(1.0, 'hum', () => this.audio.creak({ x: 0, y: 1, z: 1 })); this.at(3.4, 'c2', () => this.audio.creak({ x: -1, y: 1, z: 1 })); this.at(6.0, 'br', () => this.audio.wheeze && this.audio.wheeze(0.4)); this.at(7.7, 'cut', () => { this.audio.tear(); this.audio.squelch(1); this.shake = 0.8; this.flash = 0.2; this.gore.burst(V(-0.29, 0.75, -0.75), 26, 1.6, 0.7, []); });
+    this.at(8.6, 'srv', () => { this.audio.squelch(0.8); this.served.visible = !THREE.gore.less; this.served.position.set(-0.29, 0.83, -0.3); }); this.at(9.4, 'wh', () => this.audio.whisper({ x: -1, y: 1.3, z: -1 })); this.at(11.45, 'scr', () => { this.audio.jumpscare(1); this.audio.shriek({ x: 0, y: 1.2, z: 0 }); this.shake = 1.2; this.flash = 0.25; });
   }
 
   // ---------- 2: the exit ----------

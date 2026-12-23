@@ -2,7 +2,9 @@
 // go to Steam (window.offalSteam, from the Electron preload, when the Steam client is running and the game has an app
 // id); the ids here are the API names to use on the Steamworks achievements page, upper-cased.
 export const ACHIEVEMENTS = [
-  { id: 'hired', name: 'Clocked In', text: 'Take the lift down from the hiring office.' },
+  { id: 'busy', name: 'Model Employee', text: 'Do the job while he watches, and have him move on.' },
+  { id: 'lullaby', name: 'Her Tune', text: 'Hum it back to her.' },
+  { id: 'hired', name: 'Clocked In', text: 'Take the lift down from the changing room.' },
   { id: 'firsttag', name: 'Brass', text: 'Cut your first tag out of a body.' },
   { id: 'b2', name: 'Stunned', text: 'Get out of B2.' },
   { id: 'b3', name: 'Filed Away', text: 'Get out of the morgue.' },

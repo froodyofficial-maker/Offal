@@ -159,7 +159,7 @@ export class Player {
     if (keys.has('KeyS') || keys.has('ArrowDown')) iz += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
-    const moving = ix || iz;
+    const moving = ix || iz; this.moving = !!moving && !w.frozen;
     const wantRun = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && moving && iz <= 0 && !crouching && !w.listening;
     const running = wantRun && !this.exhausted;
     // he hears you break into a sprint (most of the time), and again every few seconds you keep it up

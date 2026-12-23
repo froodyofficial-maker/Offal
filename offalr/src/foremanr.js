@@ -136,7 +136,7 @@ export function realForeman(F, fm, mats) {
   root.add(skinOn(ART.geo['foreman.trousers'], mats.fmBody.rags, body.skeleton, null, ball));
   if (body.geometry.morphAttributes.position) { body.updateMorphTargets(); body.morphTargetInfluences.fill(1); }
   (I.eyes || [[-0.05, 0.08, 0.13], [0.05, 0.08, 0.13]]).forEach((p, i) => { const e = eyes[i]; e.position.fromArray(p); e.scale.setScalar(0.5); });
-  strapsOn(torso);
+  const held = new THREE.Group(); strapsOn(held); bakeLocal(held); torso.add(held);
   return (j, k) => { if (body.morphTargetInfluences) body.morphTargetInfluences[j] = Math.min(1, k); };
 }
 

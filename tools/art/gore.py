@@ -175,6 +175,9 @@ files = {}
 for nme in names:
     tm = np.isin(tri_part, [i for i, m in enumerate(meta) if m[0] == nme]); t_, u_ = T2[tm], tu[tm]; key = np.concatenate([t_.reshape(-1, 1), np.round(uv[u_.ravel()] * 32768)], 1); _, fi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = t_.ravel()[fi]; pos = AV[vi] if len(V2) == len(AV) else W2[vi]
     files[nme] = {'POSITION': pos, 'NORMAL': Nn[vi], 'TEXCOORD_0': np.stack([uv[u_.ravel()][fi][:, 0], 1 - uv[u_.ravel()][fi][:, 1]], 1), 'index': inv.reshape(-1, 3)}
+for nme, ratio in (('cavity', .16), ('guts0', .3), ('guts1', .3), ('guts2', .3)): # from across a room
+    f_ = files[nme]; q = bl.add('lo', f_['POSITION'], f_['index'], f_['TEXCOORD_0'], f_['index']); m_ = q.modifiers.new('d', 'DECIMATE'); m_.ratio = ratio; m_.use_collapse_triangulate = True; dV, dT, dU = bl.get(q); bpy.data.objects.remove(q); key = np.concatenate([dT.reshape(-1, 1), np.round(dU.reshape(-1, 2) * 32768)], 1); _, fi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = dT.ravel()[fi]
+    files[nme + '_lo'] = {'POSITION': dV[vi], 'NORMAL': f_['NORMAL'][cKDTree(f_['POSITION']).query(dV)[1]][vi], 'TEXCOORD_0': dU.reshape(-1, 2)[fi], 'index': inv.reshape(-1, 3)}
 glb.write(n + '.glb', files); print({k: len(v['index']) for k, v in files.items()})
 if proof:
     m = bl.image_mat('g', n + '_c.webp', n + '_n.webp', n + '_o.webp', sss=.08); bpy.data.objects.remove(o); xs = {'cavity': (0, 0), 'guts0': (.55, -.2), 'heart': (.95, .1), 'liver': (1.2, .1), 'lung': (1.45, .1), 'stomach': (1.65, .1), 'kidney': (.95, -.15), 'knot': (1.25, -.15), 'brain': (1.5, -.15), 'chunk0': (1.7, -.15), 'chunk1': (.95, .32), 'stump1': (1.25, .32), 'stump2': (1.5, .32), 'stumpN': (1.7, .32)}

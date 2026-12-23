@@ -24,6 +24,7 @@ import { canvas, BLOOD, drip, wallSplat, handprint } from './textures.js';
 import * as UI from './ui.js';
 import { vhsTape, tvSet } from './tape.js';
 import { model } from './assets.js';
+import * as Farm from './farm.js';
 
 const SYMBOLS = [
   { name: 'CIRCLE', glyph: '●' },
@@ -881,18 +882,13 @@ class Keycard {
     this.desks = [];
     const n = 5;
     for (let i = 0; i < n; i++) {
-      const t = B.takeTile(([x, y, ri]) => G.L.rooms[ri].type === 'office' && !B.inWing(x, y)) || B.takeTile(([x, y]) => !B.inWing(x, y));
+      const t = B.takeTile(([x, y, ri]) => ['boys', 'parlour', 'dining', 'kitchen'].includes(G.L.rooms[ri].type) && !B.inWing(x, y)) || B.takeTile(([x, y]) => !B.inWing(x, y));
       if (!t) break;
       const x = tileCenter(t[0]), z = tileCenter(t[1]);
-      const d = P2.desk(mats, rng);
+      const d = Farm.drawers(mats); d.children.forEach((c) => { c.position.z -= 0.3; });
       const yaw = rng.pick([0, Math.PI / 2, Math.PI, -Math.PI / 2]);
       add(d, x, z, yaw);
       B.colliders.push({ x0: x - 0.8, z0: z - 0.8, x1: x + 0.8, z1: z + 0.8, hunters: true });
-      // a brass nameplate: MANAGER
-      const plate = plane(0.3, 0.07, new THREE.MeshBasicMaterial({ map: plainTex(128, 30, (g) => { g.fillStyle = '#9a7a30'; g.fillRect(0, 0, 128, 30); g.fillStyle = '#201408'; g.font = 'bold 18px "Courier New", monospace'; g.textAlign = 'center'; g.fillText('MANAGER', 64, 22); }).tex }));
-      plate.position.set(0, 0.8, 0.36);
-      plate.rotation.x = -0.4;
-      d.add(plate);
       this.desks.push({ obj: d, pos: new THREE.Vector3(x, 0.8, z), searched: false, has: false, junk: DESK_JUNK[i % DESK_JUNK.length] });
     }
     rng.pick(this.desks).has = true;
@@ -905,14 +901,14 @@ class Keycard {
       use: () => {
         d.searched = true;
         this.ctx.G.audio.clank(d.pos, 0.5);
-        if (d.has) { this.found = true; this.ctx.G.audio.pickup(); UI.message('A keycard, under some letters. MANAGEMENT — ALL FLOORS.', 5); }
+        if (d.has) { this.found = true; this.ctx.G.audio.pickup(); UI.message('A key on a ribbon, sewn into the lining of the drawer. PANTRY.', 5); }
         else UI.message(d.junk, 3.5);
       } }));
   }
   goals() { return this.found ? [] : this.desks.filter((d) => !d.searched).map((d) => d.pos); }
-  line() { return this.found ? 'KEYCARD ✓' : `DESKS ${this.desks.filter((d) => d.searched).length}/${this.desks.length}`; }
-  title() { return this.found ? 'KEYCARD FOUND — THE LIFT WILL TAKE IT' : 'FIND THE MANAGER’S KEYCARD — SEARCH THE DESKS'; }
-  liftMsg() { return 'LOCKED — MANAGEMENT KEYCARD REQUIRED'; }
+  line() { return this.found ? 'PANTRY KEY ✓' : `DRAWERS ${this.desks.filter((d) => d.searched).length}/${this.desks.length}`; }
+  title() { return this.found ? 'MOTHER’S KEY — IT FITS THE LIFT' : 'FIND MOTHER’S KEY — SEARCH THE DRAWERS'; }
+  liftMsg() { return 'LOCKED — THE LOCK IS OFF A PANTRY DOOR'; }
   solve() { this.load({ ...this.save(), found: true }); }
   save() { return { found: this.found, searched: this.desks.map((d) => d.searched), has: this.desks.findIndex((d) => d.has) }; }
   load(s) { this.found = s.found; s.searched.forEach((v, i) => { if (this.desks[i]) this.desks[i].searched = v; }); this.desks.forEach((d, i) => (d.has = i === s.has)); }
@@ -1225,7 +1221,7 @@ class Parts {
       const spot = B.takeWall(([x, y]) => reg(x, y) === r && !B.inWing(x, y));
       if (!spot) break;
       const cab = r === 1, w = onWall(spot[0], spot[1], spot[2], 0, cab ? 0.31 : 0.24);
-      const o = cab ? P2.filingCabinet(mats, rng, rng() < 0.5) : toolChest(mats);
+      const o = cab ? (THREE.REMASTERED ? (rng(), rng(), rng(), rng(), rng(), Farm.drawers(mats)) : P2.filingCabinet(mats, rng, rng() < 0.5)) : toolChest(mats);
       add(o, w.pos.x, w.pos.z, w.yaw);
       B.colliders.push({ x0: w.pos.x - 0.38, z0: w.pos.z - 0.38, x1: w.pos.x + 0.38, z1: w.pos.z + 0.38, hunters: false });
       const fx = -Math.sin(w.yaw + Math.PI), fz = -Math.cos(w.yaw + Math.PI); // (out from the wall)

@@ -360,7 +360,7 @@ function viscera(mats) {
 
 // ---------- hanging carcasses ----------
 function sideOfPork(mats) {
-  mats.side ||= artMaterial('carcass', { flesh: 0.3 });
+  mats.side ||= artMaterial('carcass', { flesh: 0.3, color: 0xc4b8b0 });
   const m = mesh(ART.geo.side, mats.side), k = 0.94 + Math.random() * 0.14; m.scale.set(k * (Math.random() < 0.5 ? 1 : 1.06), k * (0.95 + Math.random() * 0.1), k); return m;
 }
 export function makeCarcass(mats, rng, human) {
@@ -663,7 +663,7 @@ export function bucket(mats) {
 // ---------- furniture ----------
 export function butcherTable(mats, rng) {
   const g = new THREE.Group();
-  const block = model('wooden_table_02', { w: 1.8, h: 0.93, d: 0.8 }); // a heavy wooden table (CC0)
+  const block = model('wooden_table_02', { w: 1.8, h: 0.93, d: 0.8 }, { tint: 0x4a443c }); // a heavy wooden table (CC0)
   if (block) g.add(block);
   else {
     const top = mesh(box(1.8, 0.06, 0.8), mats.steel);

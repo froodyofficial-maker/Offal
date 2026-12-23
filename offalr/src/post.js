@@ -121,7 +121,7 @@ export class Post {
   render(scene, camera) {
     if (this.look !== 'classic') {
       // anything new in the scene (a cutscene's set, the Foreman, a dropped item) gets the finer models within a few frames
-      if (scene !== this.swept || ++this.sweepN % 20 === 0) { fuseBodies(scene); upgradeTree(scene); this.swept = scene; }
+      if (scene !== this.swept || (++this.sweepN % 30 === 0 && scene.children.length !== this.sweepC)) { fuseBodies(scene); upgradeTree(scene); this.swept = scene; this.sweepC = scene.children.length; }
       this.rm.render(scene, camera, scene.userData.vol || this.lights); // a scene can name its own lights for the air (the menu's lamp)
       return;
     }

@@ -239,6 +239,7 @@ export class Hunter {
 
   update(dt, t) {
     const w = this.w, pl = w.player, L = w.L;
+    if (w.busy && w.busy.brain(this, dt, t, poseForeman)) return; // (you're working. He's watching: busy.js)
     this.stateT += dt;
     this.pathT += dt;
     this.sinceContact += dt;

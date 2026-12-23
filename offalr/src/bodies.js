@@ -9,9 +9,10 @@ import { patchFlesh } from './flesh.js';
 
 const url = (f) => (globalThis.OFFAL_ASSETS && globalThis.OFFAL_ASSETS[f]) || 'assets/' + f;
 export const ART = { geo: {}, tex: {}, info: {} };
-const FILES = ['foreman', 'man', 'gore', 'carcass'];
-export const TEXTURES = ['foreman_c', 'foreman_n', 'foreman_o', 'foremant_c', 'foremant_n', 'foremant_o', 'man_c', 'man_n', 'man_o', 'manc_c', 'manc_n', 'manc_o', 'manw_c', 'manw_o', 'manb_c', 'manb_n', 'manb_o', 'gore_c', 'gore_n', 'gore_o', 'carcass_c', 'carcass_n', 'carcass_o'];
+const FILES = ['foreman', 'man', 'gore', 'carcass', 'mother'];
+export const TEXTURES = ['foreman_c', 'foreman_n', 'foreman_o', 'foremant_c', 'foremant_n', 'foremant_o', 'man_c', 'man_n', 'man_o', 'manc_c', 'manc_n', 'manc_o', 'manw_c', 'manw_o', 'manb_c', 'manb_n', 'manb_o', 'gore_c', 'gore_n', 'gore_o', 'carcass_c', 'carcass_n', 'carcass_o', ...['', 'd', 's', 'h'].flatMap((k) => ['c', 'n', 'o'].map((q) => `mother${k}_${q}`))];
 export const hasArt = (n) => !!ART.geo[n];
+export const LOWER = new WeakMap(); // a shape -> the light copy of it drawn from across a room (vis.js)
 
 export function loadBodies() {
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), jobs = [];
@@ -23,7 +24,7 @@ export function loadBodies() {
   for (const n of TEXTURES) jobs.push(T.loadAsync(url(`art/${n}.webp`)).then((t) => {
     t.flipY = false; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (n.endsWith('_c')) t.colorSpace = THREE.SRGBColorSpace; t.userData.floorOnly = false; ART.tex[n] = t;
   }, () => globalThis.console.warn('art', n)));
-  return Promise.all(jobs);
+  return Promise.all(jobs).then(() => { for (const n of Object.keys(ART.geo)) if (ART.geo[n + '_lo'] && !n.startsWith('man.')) LOWER.set(ART.geo[n], ART.geo[n + '_lo']); });
 }
 
 // normals come as bytes (small files); in memory they are plain floats, which the baker can weld
@@ -50,11 +51,14 @@ export function artMaterial(set, k = {}) {
 export function manMats(mats) {
   return (mats.man ||= THREE.ownRandom(() => {
     const skin = (color, alpha) => artMaterial('man', { flesh: 0.35, color, alpha });
-    return { dead: skin(0xe6ddd2), grey: skin(0xc4c4bc), live: skin(0xffe9da), deadOpen: skin(0xe6ddd2, 1), greyOpen: skin(0xc4c4bc, 1), liveOpen: skin(0xffe9da, 1),
+    return { dead: skin(0xc8bfb4), grey: skin(0xaaaaa4), live: skin(0xffe9da), deadOpen: skin(0xc8bfb4, 1), greyOpen: skin(0xaaaaa4, 1), liveOpen: skin(0xffe9da, 1),
       work: artMaterial('manw', { normal: 'manc', metal: 1 }), work2: artMaterial('manw', { normal: 'manc', metal: 1, color: 0xc2ae92 }),
       torn: artMaterial('manc', { metal: 1, alpha: 1, side: THREE.DoubleSide }), torn2: artMaterial('manc', { metal: 1, alpha: 1, side: THREE.DoubleSide, color: 0xc2ae92 }), boot: artMaterial('manb', { metal: 1 }) };
   }));
 }
+
+// one of the gore kit's pieces on its own (a heart on a plate)
+export function goreAt(mats, n, s = 1) { if (!hasArt(n)) return null; mats.gore ||= artMaterial('gore', { flesh: 0.45, env: 1.1 }); const m = new THREE.Mesh(ART.geo[n], mats.gore); m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; return m; }
 
 // ---------- skin on joints ----------
 const _z = new THREE.Matrix4(), _o = new THREE.Matrix4(), _p = new THREE.Vector3();
@@ -92,8 +96,8 @@ export function twin(o, mat) {
 // ---------- freezing ----------
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Vector3(), _w = new THREE.Vector3();
 // the mesh as it stands now, in root's space; flesh on hidden joints is left out
-function frozen(o, rootInv) {
-  const g = o.geometry, S = o.skeleton, B = S.bones, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+function frozen(o, rootInv, g = o.geometry) {
+  const  S = o.skeleton, B = S.bones, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
   const M = B.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, S.boneInverses[i]).premultiply(rootInv)), hid = B.map((b) => { for (let q = b; q && q !== B[0]; q = q.parent) if (!q.visible) return true; return false; });
   const N = p.count, P = new Float32Array(N * 3), Q = new Float32Array(N * 3), gone = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
@@ -108,7 +112,10 @@ function frozen(o, rootInv) {
 export function freeze(b) {
   const root = b.root; if (root.userData.fused) return; root.userData.fused = true; root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), list = []; root.traverse((o) => { if (o.isSkinnedMesh) list.push(o); });
-  for (const o of list) { const m = new THREE.Mesh(frozen(o, inv), o.material); m.castShadow = m.receiveShadow = true; o.parent.remove(o); root.add(m); }
+  for (const o of list) {
+    const m = new THREE.Mesh(frozen(o, inv), o.material), n = Object.keys(ART.geo).find((k) => ART.geo[k] === o.geometry);
+    if (n && ART.geo[n + '_lo']) { const lo = frozen(o, inv, ART.geo[n + '_lo']); LOWER.set(m.geometry, lo); }
+    m.castShadow = m.receiveShadow = true; o.parent.remove(o); root.add(m); }
 }
 export const FROZEN = new WeakMap(); // bodies waiting to be frozen once the floor has posed them: root -> body
 

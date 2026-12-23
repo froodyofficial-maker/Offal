@@ -30,7 +30,7 @@ for (const j of jobs) {
       for (const id of ['hud', 'blood', 'touch', 'osd']) { const e = document.getElementById(id); if (e) e.style.opacity = 0; }
       o.step(1 / 60, 3); pl.pos.x = x; pl.pos.z = z; pl.yaw = yaw; pl.pitch = pitch; o.post.snap();
       const raf = () => new Promise((r) => requestAnimationFrame(r)); for (let i = 0; i < 3; i++) await raf();
-      const i = o.renderer.info.render; return { calls: i.calls, tris: i.triangles };
+      const i = o.renderer.info.render; return { calls: i.calls, tris: i.triangles, vis: G.vis && G.vis.stats.join("/") };
     }, v);
     const buf = await p.screenshot({ type: 'jpeg', quality: 82 }); shots.push([`${f}:${v}`, buf]); console.log(f, v, JSON.stringify(info));
   }

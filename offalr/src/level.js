@@ -8,6 +8,7 @@ import { makeRng } from './rng.js';
 import * as P from './props.js';
 import * as P2 from './props2.js';
 import * as P3 from './props3.js';
+import * as Farm from './farm.js';
 import { themeMaterials, stairMaterials, sectionFloors, TEX } from './textures.js';
 import { dressArchitecture } from './arch.js';
 import { dressHall } from './hall.js';
@@ -209,7 +210,7 @@ function hallRooms(c) {
   const dy = rng.int(mid + 3, bottom - 3);
   set(ex0 - 1, dy, true); // the door through the dividing wall
   // the small rooms: offices, a break room, a cold store, a cutting room... each one door onto the hall
-  const kinds = rng.shuffle(['office', 'breakroom', 'freezer', 'butcher', 'office', 'morgue', 'bunks', 'copy', 'shrine', 'office', 'meeting', 'butcher']);
+  const kinds = rng.shuffle(['bunks', 'lockers', 'freezer', 'butcher', 'pantry', 'morgue', 'bunks', 'lockers', 'shrine', 'pantry', 'freezer', 'butcher']);
   let kk = 0;
   const small = (x, y, w, h, [doorX, doorY]) => {
     const ri = rooms.length;
@@ -295,11 +296,11 @@ function storeys(c) {
     set(ua, 6, true); set(bx + 2, 6, true);
     c.stairs.push({ a: A, b: B, region: 1, ox: bx - ua, oz: 0, name: 'OFFICES' });
     hall(X0, X1, 7, 8); hall(X0, X1, 17, 18); hall(X0, X0 + 1, 9, 16); hall(X1 - 1, X1, 9, 16);
-    const kinds = rng.shuffle(['office', 'records', 'copy', 'office', 'breakroom', 'lockers', 'office', 'meeting']);
+    const kinds = rng.shuffle(['boys', 'pantry', 'kitchen', 'parlour', 'dining', 'lockers', 'boys', 'parlour']); // upstairs he has built himself the house again
     if (bx - 2 >= X0 + 3) band(X0, bx - 2, 2, 4, null, 6, kinds, 1);
     band(bx + 4, X1, 2, 4, null, 6, kinds.slice(3), 1);
-    band(X0 + 3, X1 - 3, 10, 6, 9, 16, rng.shuffle(['office', 'meeting', 'records', 'office', 'shrine', 'copy']), 1);
-    band(X0, X1, 20, 8, 19, null, rng.shuffle(['openplan', 'meeting', 'office', 'openplan']), 1, true);
+    band(X0 + 3, X1 - 3, 10, 6, 9, 16, rng.shuffle(['parlour', 'dining', 'pantry', 'boys', 'shrine', 'kitchen']), 1);
+    band(X0, X1, 20, 8, 19, null, rng.shuffle(['barn', 'dining', 'parlour', 'barn']), 1, true);
   }
   // below: the boiler room, the pumps, the drains
   {
@@ -560,7 +561,7 @@ export function generateLayout(depth, seed, D = difficulty(depth)) {
   } else {
     const jobs = {
       morgue: { first: ['freezer', 'autopsy', 'ward', 'records', 'freezer', 'lockers'], then: ['freezer', 'ward', 'autopsy', 'records', 'lockers', 'freezer'] },
-      offices: { first: ['office', 'meeting', 'breakroom', 'copy', 'lockers'], then: ['office', 'office', 'meeting', 'copy', 'lockers'] },
+      offices: D.intro ? { first: ['changing', 'changing', 'lockers', 'changing'], then: ['changing'] } : { first: ['dining', 'boys', 'pantry', 'kitchen', 'parlour', 'lockers'], then: ['parlour', 'boys', 'pantry', 'kitchen', 'dining'] }, // B6: the farmhouse
       sewer: { first: ['cistern', 'pumproom', 'nest', 'lockers', 'junction'], then: ['junction', 'junction', 'cistern', 'pumproom', 'lockers'] },
       freezer: { first: ['racks', 'hanging', 'dock', 'blast', 'lockers'], then: ['racks', 'hanging', 'racks', 'blast'] },
       processing: { first: ['line', 'line', 'packing', 'mincer', 'wash', 'lockers'], then: ['line', 'packing', 'mincer', 'wash'] },
@@ -568,7 +569,7 @@ export function generateLayout(depth, seed, D = difficulty(depth)) {
     const shuffled = rng.shuffle(others.slice());
     let k = 0;
     for (const r of shuffled) {
-      if (theme === 'offices' && r.w * r.h >= 40) { r.type = 'openplan'; continue; }
+      if (theme === 'offices' && !D.intro && r.w * r.h >= 40) { r.type = 'barn'; continue; }
       r.type = k < jobs.first.length ? jobs.first[k] : rng.pick(jobs.then);
       k++;
     }
@@ -726,7 +727,8 @@ export function buildLevel(L, mats) {
     rk = L.region && L.region[i] !== 255 ? L.region[i] : 0;
     const room = L.rooms[L.roomOf[i]];
     const goreBoost = room && (room.type === 'butcher' || room.type === 'pit') ? 1 : 0;
-    const style = room ? (L.roomOf[i] + L.depth) % 3 : L.depth % 3;
+    const home = REAL && ((L.theme === 'offices' && !D.intro) || rk === 1), HOME = { kitchen: 2, dining: 0, parlour: 0, boys: 1, pantry: 3, barn: 3, lockers: 1 };
+    const style = home ? (room && HOME[room.type]) ?? 0 : room ? (L.roomOf[i] + L.depth) % 3 : L.depth % 3;
     const cx = tileCenter(x), cz = tileCenter(y);
     for (const [dx, dy] of DIRS) {
       const nx = x + dx, ny = y + dy;
@@ -761,7 +763,7 @@ export function buildLevel(L, mats) {
     else if (!D.intro && rng() < 0.06 + D.gore * 0.05 + goreBoost * 0.1) fk = 1;
     else if (L.corridor[i] && rng() < 0.08) fk = 3;
     if (fk) out.bloodTiles[i] = 1;
-    const sec = L.hall && !rk && room && !room.fixed ? SECTION_FLOOR[room.type] || 0 : 0; // (B10's work areas: their own floors)
+    const sec = home && room ? { kitchen: 5, pantry: 6, barn: 6 }[room.type] || 0 : L.hall && !rk && room && !room.fixed ? SECTION_FLOOR[room.type] || 0 : 0; // (B10's work areas: their own floors)
     if (REAL && fk) { // a pool, or something dragged; turned a quarter at a time
       const q = (at01(x, y, 9) * 4) | 0, c = [[0, 1], [1, 1], [1, 0], [0, 0]], a = c[q], b = c[(q + 1) % 4], d = c[(q + 3) % 4], big = fk === 3 ? 0 : 0.35, w = TILE + big * 2, X = (e) => x * TILE - big + e[0] * w, Z = (e) => y * TILE - big + e[1] * w;
       stain(fk === 3 ? (q & 1 ? mats.drag : mats.drag2) : mats.pool[(at01(x, y, 5) * 3) | 0], [X(a), 0, Z(a)], [X(b) - X(a), 0, Z(b) - Z(a)], [X(d) - X(a), 0, Z(d) - Z(a)], [0, 1, 0], false);
@@ -804,7 +806,7 @@ export function buildLevel(L, mats) {
   // every kind of floor has its own surfaces; the meatworks keeps the originals
   const TM = themeMaterials(mats, L.depth === 0 && L.theme === 'offices' ? 'hiring' : L.hall ? 'plant98' : L.depth === 9 && (L.theme || 'plant') === 'plant' ? 'smokehouse' : L.theme || 'plant'); // (the hiring office: its own surfaces, not Administration's)
   const TMs = [TM, themeMaterials(mats, 'mgmt'), themeMaterials(mats, 'boiler')]; // (B10: the hall, upstairs, below)
-  for (const [key, g] of wallBufs) { const T = TMs[(key / 1000) | 0], k = key % 1000; const m = P.mesh(g.build(), k === HOUSE ? (T && T.upper) || mats.darkMetal : k === UPPER ? (T && T.upper) || (T ? T.walls[0] : mats.walls[0]) : T ? (T.styles ? T.styles[(k % 3) % T.styles.length] : T.walls[Math.floor(k / 3)]) : mats.walls[k], false); group.add(m); }
+  for (const [key, g] of wallBufs) { const T = TMs[(key / 1000) | 0], k = key % 1000; const m = P.mesh(g.build(), k === HOUSE ? (T && T.upper) || mats.darkMetal : k === UPPER ? (T && T.upper) || (T ? T.walls[0] : mats.walls[0]) : T ? (T.styles ? T.styles[k % T.styles.length] : T.walls[Math.floor(k / 3)]) : mats.walls[k], false); group.add(m); }
   for (const [mat, g] of stains) { const m = P.mesh(g.build(), mat, false); m.renderOrder = 1; group.add(m); }
   for (const [key, g] of floorBufs) { const T = TMs[(key / 1000) | 0], k = key % 1000; const m = P.mesh(g.build(), k > 100 ? sectionFloors(mats)[k - 100] : T ? T.floors[k] : mats.floors[k], false); group.add(m); }
   for (const [r, g] of ceils) { const T = TMs[r]; group.add(P.mesh(g.build(), T ? T.ceil : mats.ceil, false)); }
@@ -826,6 +828,9 @@ export function buildLevel(L, mats) {
       state, phase: rng() * 100, room, on: 1 });
     if (state === 'dead') o.userData.bulb.material = mats.lampOff;
   };
+
+  // an oil lamp somebody has lit, stood on something (the farmhouse has no electric)
+  const oilAt = (x, y, z) => { add(Farm.lampOil(mats), x, z, 0).position.y = y; out.lamps.push({ pos: new THREE.Vector3(x, y + 0.62, z), obj: null, state: 'oil', phase: rng() * 100, room: -1, on: 1 }); };
 
   // which wall faces a tile has, for things that stand against walls
   // real walls only: the wing's shutter is not somewhere to hang a fuse box
@@ -992,6 +997,61 @@ export function buildLevel(L, mats) {
         const dk = inner.find(([x, y]) => canBlock(x, y));
         if (dk) { const [x, y] = dk, [cx, cz] = centerOf(x, y); add(P2.desk(mats, rng), cx, cz, rng() * 4); collider(cx - 0.8, cz - 0.8, cx + 0.8, cz + 0.8); blockTile(x, y); }
         for (let i = 0; i < 12; i++) { const p = P.mesh(new THREE.BoxGeometry(0.21, 0.003, 0.29), P2.p2mats(mats).paper, false); add(p, rx + 0.5 + rng() * (rw - 1), rz + 0.5 + rng() * (rh - 1), rng() * 6).position.y = 0.01; }
+        return true;
+      }
+      // ---- the farmhouse (farm.js) ----
+      case 'kitchen': {
+        const st = wallSpot(r); if (st) onWall(Farm.range(mats), st, 0.85, 0.8);
+        const sk = wallSpot(r); if (sk) onWall(P2.sink(mats, rng), sk, 0.45, 0.6);
+        const dr = wallSpot(r); if (dr) onWall(Farm.drawers(mats), dr, 0.62, 1.3);
+        const tb = inner.find(([x, y]) => canBlock(x, y));
+        if (tb) { const [x, y] = tb, [cx, cz] = centerOf(x, y); add(P.butcherTable(mats, rng), cx, cz, rng() < 0.5 ? 0 : Math.PI / 2); oilAt(cx - 0.05, 0.93, cz + 0.05); collider(cx - 0.9, cz - 0.9, cx + 0.9, cz + 0.9); blockTile(x, y); }
+        const w = wallSpot(r); if (w) onWall(Farm.scrawl('WASH YOUR HANDS JOHN', 1.8, 'rgba(30,24,18,.8)'), w, 0, 1, false).position.y = 1.75;
+        return true;
+      }
+      case 'dining': {
+        const along = rw >= rh, len = Math.min((along ? rw : rh) - 2.8, 2.9);
+        if (len > 1.6) {
+          const cx = rx + rw / 2, cz = rz + rh / 2; add(Farm.laidTable(mats, rng, len), cx, cz, along ? 0 : Math.PI / 2); oilAt(along ? cx + len * 0.27 : cx + 0.1, 0.78, along ? cz + 0.1 : cz - len * 0.27);
+          if (along) collider(cx - len / 2 - 0.45, cz - 0.8, cx + len / 2 + 0.45, cz + 0.8); else collider(cx - 0.8, cz - len / 2 - 0.45, cx + 0.8, cz + len / 2 + 0.45);
+          for (const [x, y] of interior(r)) used.add(x + ',' + y);
+        }
+        const w = wallSpot(r); if (w) onWall(Farm.scrawl(rng() < 0.5 ? 'SAY GRACE' : 'NOBODY LEAVES THE TABLE', 1.8), w, 0, 1, false).position.y = 1.9;
+        const dr = wallSpot(r); if (dr) onWall(Farm.drawers(mats), dr, 0.62, 1.3);
+        return true;
+      }
+      case 'parlour': {
+        const s = wallSpot(r, (x, y) => wallSides(x, y).length === 1); if (s) onWall(Farm.sofa(), s, 0.9, 1.8);
+        const dr = wallSpot(r); if (dr) { const g = Farm.drawers(mats); const c = Farm.clock(); c.position.y = 0.92; g.add(c); onWall(g, dr, 0.62, 1.3); g.updateMatrixWorld(true); const q = g.localToWorld(new THREE.Vector3(0.42, 0.92, 0.36)); oilAt(q.x, 0.92, q.z); }
+        const t = inner.find(([x, y]) => canBlock(x, y)); if (t) { const [cx, cz] = centerOf(t[0], t[1]), k = add(Farm.rocker(mats), cx, cz, rng() * 6); (out.rockers ||= []).push(k); collider(cx - 0.4, cz - 0.4, cx + 0.4, cz + 0.4); blockTile(t[0], t[1]); }
+        const b = wallSpot(r); if (b) onWall(Farm.bull(), b, 0, 1, false);
+        return true;
+      }
+      case 'boys': {
+        let n = 0; for (const who of ['EDDIE', 'JOHN']) { const sp = wallSpot(r, (x, y) => wallSides(x, y).length === 1 && canBlock(x, y)); if (!sp) break; const [x, y, [dx, dy]] = sp; blockTile(x, y); const ox = tileCenter(x) + dx * (TILE / 2 - 1.0), oz = tileCenter(y) + dy * (TILE / 2 - 1.0); add(Farm.kidBed(mats, who), ox, oz, Math.atan2(-dx, -dy)); collider(ox - (Math.abs(dy) * 0.48 + Math.abs(dx)), oz - (Math.abs(dx) * 0.48 + Math.abs(dy)), ox + (Math.abs(dy) * 0.48 + Math.abs(dx)), oz + (Math.abs(dx) * 0.48 + Math.abs(dy))); n++; }
+        const fl = inner.find(([x, y]) => canBlock(x, y)); if (fl) { const [cx, cz] = centerOf(fl[0], fl[1]); oilAt(cx, 0, cz); used.add(fl[0] + ',' + fl[1]); } // stood on the floor between the beds
+        const h = wallSpot(r); if (h) onWall(Farm.heightChart(), h, 0, 1, false).position.y = 1.47;
+        const w = wallSpot(r); if (w && n) onWall(Farm.scrawl('IF SHE STOPS HUM IT BACK - E', 1.8, 'rgba(26,20,14,.85)', 0.4), w, 0, 1, false).position.y = 0.72;
+        return true;
+      }
+      case 'pantry': {
+        let n = 0; for (let k = 0; k < Math.min(5, r.w + r.h - 3); k++) { const sp = wallSpot(r, (x, y) => wallSides(x, y).length === 1) || wallSpot(r); if (!sp) break; onWall(Farm.jarShelf(mats, rng, n++ === 0), sp, 0.52, 1.5); }
+        const t = inner.find(([x, y]) => canBlock(x, y)); if (t) { const [cx, cz] = centerOf(t[0], t[1]); add(Farm.theJar(mats, true), cx, cz, rng() * 6); used.add(t[0] + ',' + t[1]); }
+        return true;
+      }
+      case 'barn': {
+        const spots = inner.filter(([x, y]) => canBlock(x, y));
+        for (const [x, y] of spots.slice(0, Math.max(2, Math.floor((r.w * r.h) / 9)))) { if (!canBlock(x, y)) continue; const [cx, cz] = centerOf(x, y); blockTile(x, y); add(Farm.bale(mats, rng), cx, cz, rng() * 3); collider(cx - 0.6, cz - 0.6, cx + 0.6, cz + 0.6); }
+        for (const [x, y] of inner.filter(([x, y]) => !used.has(x + ',' + y)).slice(0, 5)) { const [cx, cz] = centerOf(x, y), c = add(P.makeCarcass(mats, rng, rng() < 0.25), cx, cz, rng() * 6); c.position.y = WALL_H; out.swingers.push(c); used.add(x + ',' + y); collider(cx - 0.26, cz - 0.26, cx + 0.26, cz + 0.26, false); }
+        const b = wallSpot(r); if (b) onWall(Farm.bull(), b, 0, 1, false);
+        const w = wallSpot(r); if (w) onWall(Farm.scrawl('DAD SAYS BURN IT', 1.8, 'rgba(20,14,10,.85)'), w, 0, 1, false).position.y = 1.7;
+        return true;
+      }
+      // ---- where the shift changes (depth 0) ----
+      case 'changing': {
+        const N = Math.min(9, (r.w + r.h) * 2 - 6); let bd = false;
+        for (let k = 0; k < N; k++) { const sp = wallSpot(r, (x, y) => wallSides(x, y).length === 1); if (!sp) break; if (!bd) { bd = true; onWall(Farm.shiftBoard(), sp, 0, 1, false); continue; } const g = new THREE.Group(); for (const o of [-0.62, 0, 0.62]) if (rng() < 0.82) { const s = Farm.suitOnHook(mats, rng); s.position.x = o; g.add(s); } onWall(g, sp, 0.3, 1.7); }
+        for (const [x, y] of inner.filter(([x, y]) => canBlock(x, y)).slice(0, Math.max(1, Math.floor((r.w * r.h) / 9)))) { const [cx, cz] = centerOf(x, y), q = rng() < 0.5; blockTile(x, y); add(Farm.bench(mats), cx, cz, q ? 0 : Math.PI / 2); if (q) collider(cx - 0.85, cz - 0.18, cx + 0.85, cz + 0.18); else collider(cx - 0.18, cz - 0.85, cx + 0.18, cz + 0.85); }
         return true;
       }
       // ---- offices ----
@@ -1221,7 +1281,7 @@ export function buildLevel(L, mats) {
   L.rooms.forEach((r, ri) => {
     const rx = r.x * TILE, rz = r.y * TILE, rw = r.w * TILE, rh = r.h * TILE;
     const themeLamp = { morgue: 'tube', offices: 'tube', freezer: 'tube', sewer: 'bulb' }[L.theme];
-    if (r.type === 'housing') { /* (no lamp: the housing is under it) */ } else if (r.type !== 'lift') lampAt(rx + rw / 2, rz + rh / 2, themeLamp || (r.w * r.h >= 12 ? 'tube' : 'bulb'), ri);
+    if (r.type === 'housing' || (THREE.REMASTERED && ['dining', 'parlour', 'boys', 'kitchen'].includes(r.type))) { /* (no lamp: the housing is under it; or it's oil lamps: furnish()) */ } else if (r.type !== 'lift') lampAt(rx + rw / 2, rz + rh / 2, themeLamp || (r.w * r.h >= 12 ? 'tube' : 'bulb'), ri);
     else lampAt(rx + rw / 2, rz + rh / 2 - 1, 'tube', ri);
     if (furnish(r, ri)) { /* the other kinds of floor: see furnish() */ } else if (r.type === 'cold' || r.type === 'hanging') {
       // rails of meat on the tile corners, so there is always a way between them (if you can stand to)

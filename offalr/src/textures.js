@@ -1149,7 +1149,7 @@ function sectionFloorCanvas(kind) {
 }
 export function sectionFloors(mats) {
   if (mats.sectionFloors) return mats.sectionFloors;
-  if (SURF()) return (mats.sectionFloors = [null, ...[1, 2, 3, 4].map((k) => surface('s' + k, 'f'))]);
+  if (SURF()) return (mats.sectionFloors = [null, ...[1, 2, 3, 4].map((k) => surface('s' + k, 'f')), surface('fkitchen', 'f'), surface('fcellar', 'f')]);
   const phong = (o, p) => (TEX.pbr ? stdMat(o, p) : new THREE.MeshPhongMaterial(o));
   mats.sectionFloors = [null, ...[1, 2, 3, 4].map((k) => { const t = toTex(sectionFloorCanvas(k)); return wetFloor(phong({ map: t, bumpMap: t, bumpScale: k === 1 ? 1.6 : 0.9, shininess: k === 3 ? 4 : 70, specular: k === 3 ? 0x000000 : 0x555555 }, FLOOR_P)); })];
   return mats.sectionFloors;

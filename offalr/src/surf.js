@@ -51,7 +51,7 @@ export function bloodFilm(name, floor = false) {
 const SETS = {
   plant: [['plant0', 'plant1', 'plant2'], 'fplant', 'cplant'], morgue: [['ward'], 'fward', 'cward'], sewer: [['sewer'], 'fsewer', 'csewer'], processing: [['factory'], 'ffactory', 'cfactory'],
   freezer: [['freezer'], 'ffreezer', 'cfreezer'], smokehouse: [['smoke'], 'fsmoke', 'csmoke'], plant98: [['hall'], 'fhall', 'chall', 'hallup'], boiler: [['boiler'], 'fboiler', 'cboiler'], hiring: [['clock'], 'fclock', 'cclock'],
-  farm: [['farm0', 'farm1', 'farm0'], 'ffarm', 'cfarm'], kitchen: [['farm2'], 'fkitchen', 'cfarm'], cellar: [['cellar'], 'fcellar', 'csmoke'],
+  farm: [['farm0', 'farm1', 'farm2', 'cellar'], 'ffarm', 'cfarm'], kitchen: [['farm2'], 'fkitchen', 'cfarm'], cellar: [['cellar'], 'fcellar', 'csmoke'],
 };
 SETS.offices = SETS.mgmt = SETS.farm;
 export function surfSet(theme) {

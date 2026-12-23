@@ -258,7 +258,7 @@ export function copier(mats) {
 export function meetingTable(mats, rng, len = 3) {
   const m = M(mats), g = g0();
   const nt = Math.max(1, Math.round(len / 1.13));
-  if (model('wooden_table_02')) for (let i = 0; i < nt; i++) g.add(at(model('wooden_table_02', { w: len / nt, h: 0.78, d: 1.1 }), -len / 2 + (i + 0.5) * (len / nt), 0, 0)); // tables pushed together (CC0)
+  if (model('wooden_table_02')) for (let i = 0; i < nt; i++) g.add(at(model('wooden_table_02', { w: len / nt, h: 0.78, d: 1.1 }, { tint: 0x4c4034 }), -len / 2 + (i + 0.5) * (len / nt), 0, 0)); // tables pushed together (CC0)
   else {
     g.add(at(mesh(box(len, 0.06, 1.1), m.wood), 0, 0.75, 0));
     for (const sx of [-1, 1]) g.add(at(mesh(box(0.08, 0.72, 0.8), m.wood), sx * (len / 2 - 0.3), 0.36, 0));
@@ -672,7 +672,7 @@ export function mincer(mats, rng) {
 // a packing table: stainless, trays of cut meat in film, a roll of wrap, flat-pack cartons
 export function packTable(mats, rng) {
   const f = F(mats), m = M(mats), g = g0();
-  const tb = model('wooden_table_02', { w: 1.8, h: 0.92, d: 0.8 }); // a work table (CC0)
+  const tb = model('wooden_table_02', { w: 1.8, h: 0.92, d: 0.8 }, { tint: 0x565450 }); // a work table (CC0)
   if (tb) g.add(tb);
   else {
     g.add(atr(mesh(box(1.8, 0.05, 0.8), f.ss), 0, 0.9, 0));

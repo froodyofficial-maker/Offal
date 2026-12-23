@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { remasterForeman, realForeman, poseRemaster } from './foremanr.js';
 import { hasArt } from './bodies.js';
+import { surfTex } from './surf.js';
 import { limb, mesh } from './props.js';
 import { canvas, splat, drip, handprint, smear, BLOOD } from './textures.js';
 import { makeRng } from './rng.js';
@@ -107,6 +108,11 @@ function steelCanvas() {
 
 function M(mats) {
   if (mats.fm) return mats.fm;
+  if (THREE.REMASTERED && hasArt('foreman.foreman')) return (mats.fm = THREE.ownRandom(() => {
+    const m = (n, o) => new THREE.MeshStandardMaterial({ map: surfTex(n + '_c'), normalMap: surfTex(n + '_n'), roughnessMap: surfTex(n + '_o'), roughness: 1, ...o });
+    const q = new THREE.MeshStandardMaterial({ color: 0x3a0a08, roughness: 0.4 });
+    return { mask: q, flesh: q, gum: q, apron: m('apron', { envMapIntensity: 0.9 }), steel: m('cfactory', { color: 0x8a847c, metalness: 0.85, roughness: 0.62, envMapIntensity: 1.3 }), teeth: [q, q, q, q] };
+  }));
   const p = (o) => new THREE.MeshPhongMaterial(o);
   const mask = tex(maskCanvas()), flesh = tex(fleshCanvas(), [2, 1]), apron = tex(apronCanvas()), steel = tex(steelCanvas());
   mats.fm = {
@@ -132,7 +138,8 @@ function apronCloth(fm) {
   const mesh = new THREE.Mesh(geo, fm.apronDS);
   mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; // it's moved every frame
   const pos = geo.attributes.position, v = new THREE.Vector3(), seg = AP.hang / DOWN;
-  const curve = (x) => 0.165 - (x / AP.W) ** 2 * 0.07; // round the chest and belly, not round the back
+  // round the chest and belly, not round the back (the real body: its breastbone stands further out than its stomach)
+  const real = THREE.REMASTERED && hasArt('foreman.foreman'), curve = (x, ty = 0.4) => (real ? 0.168 + 0.066 * Math.exp(-(((ty - 0.5) / 0.2) ** 2)) - (x / AP.W) ** 2 * 0.085 : 0.165 - (x / AP.W) ** 2 * 0.07);
   const legZ = new Float32Array(NX), prevZ = new Float32Array(NX), prevY = new Float32Array(NX);
   function update(f) {
     f.torso.updateMatrix();
@@ -142,7 +149,7 @@ function apronCloth(fm) {
     for (const l of f.legs) {
       const a = l.thigh.rotation.x, b = a + l.knee.rotation.x, hx = l.thigh.position.x;
       const k = [hx, -0.62 * Math.cos(a), -0.62 * Math.sin(a)], ft = [hx, k[1] - 0.56 * Math.cos(b), k[2] - 0.56 * Math.sin(b)];
-      segs.push([[hx, 0, 0], k, 0.075], [k, ft, 0.06]);
+      segs.push([[hx, 0, 0], k, real ? 0.128 : 0.075], [k, ft, real ? 0.09 : 0.06]);
     }
     // how far forward the cloth has to be at (x, y) to be in front of both legs
     const legNeed = (x, y, z0) => {
@@ -151,7 +158,7 @@ function apronCloth(fm) {
         const lo = Math.min(p0[1], p1[1]), hi = Math.max(p0[1], p1[1]);
         if (y < lo - rad || y > hi + rad) continue;
         const t = Math.abs(p1[1] - p0[1]) < 1e-4 ? 0.5 : Math.min(1, Math.max(0, (y - p0[1]) / (p1[1] - p0[1])));
-        const zl = p0[2] + (p1[2] - p0[2]) * t, side = Math.max(0, Math.abs(x - p0[0]) - 0.07);
+        const zl = p0[2] + (p1[2] - p0[2]) * t, side = Math.max(0, Math.abs(x - p0[0]) - (real ? 0.1 : 0.07));
         need = Math.max(need, zl + rad + 0.03 - side * (THREE.REMASTERED ? 2.2 : 0.9)); // (the remaster: wrapped round the knee, not a board)
       }
       return need;
@@ -161,7 +168,7 @@ function apronCloth(fm) {
       const ty = AP.top - (AP.top - AP.waist) * (r / UP);
       for (let c = 0; c < NX; c++) {
         const x = -AP.W + (2 * AP.W * c) / (NX - 1);
-        v.set(x, ty, curve(x)).applyMatrix4(f.torso.matrix);
+        v.set(x, ty, curve(x, ty)).applyMatrix4(f.torso.matrix);
         v.z = legNeed(x, v.y, v.z);
         pos.setXYZ(r * NX + c, v.x, v.y, v.z);
         if (r === UP) { prevZ[c] = v.z; prevY[c] = v.y; }

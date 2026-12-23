@@ -9,7 +9,7 @@ def film(name, t, size, dry=.35, seed=0, q=84, smear=None):
     """t: thickness (0..1+) of the blood lying there; size: metres across the image"""
     H, W = t.shape; px = W / size; t = np.clip(t, 0, 1.6); n = fbm((H, W), 7, int(7 * H / W), seed + 1); f = fbm((H, W), 60, int(60 * H / W), seed + 2, 3)
     a = ss(.02, .10, t); edge = a * (1 - ss(.10, .42, t)); th = ss(.1, .9, t + (n - .5) * .3)
-    c = mix(np.broadcast_to(srgb(112, 14, 10), (H, W, 3)).astype(np.float32), srgb(26, 2, 3), th); c = mix(c, srgb(58, 14, 10), np.clip(edge * .8 + dry * ss(.45, .7, n), 0, 1) * .8) # thin and fresh is red; deep is nearly black; what has dried is brown
+    c = mix(np.broadcast_to(srgb(74, 9, 7), (H, W, 3)).astype(np.float32), srgb(24, 2, 3), th); c = mix(c, srgb(58, 14, 10), np.clip(edge * .8 + dry * ss(.45, .7, n), 0, 1) * .8) # thin and fresh is red; deep is nearly black; what has dried is brown
     al = np.clip(a * (.62 + .38 * ss(.05, .3, t)), 0, 1); h = ss(0, .5, t) * .0022 + (f - .5) * .0002 * dry
     if smear is not None: h = h + smear * .0004
     gx, gy = np.gradient(ndi.gaussian_filter(h, .8), axis=(1, 0)); N = np.stack([-gx * px, gy * px, np.ones_like(gx)], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True)

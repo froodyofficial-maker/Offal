@@ -10,6 +10,11 @@ import { fuseBodies, setSculptDetail } from './sculpt.js';
 import { TorchHand, torchCookie } from './viewmodel.js';
 import { Motes } from './motes.js';
 import { surfReady, setSurfAniso } from './surf.js';
+import { Vis } from './vis.js';
+import { Mother } from './mother.js';
+import { Busy } from './busy.js';
+import { Shard } from './shard.js';
+import { mic } from './mic.js';
 import { detectTier, resolveGfx, applyGfx, renderScale, DynRes, PRESETS, OPTS, LOAD_TIME } from './gfx.js';
 import { makeLayout, buildLevel, lineOfSight, toTile, findPath, collide, regionAt, crossPortal, STOREY_X, groundAt } from './level.js';
 import { dropMesh } from './drops.js';
@@ -159,6 +164,14 @@ const G = {
 G.inv = freshInv();
 gun = new Gun(G, camera, mats, audio);
 const director = new Director(G, mats);
+G.busy = REMASTER ? new Busy(G) : null;
+const shard = new Shard(G, mats);
+G.motherStops = () => { UI.message(G.hints === false ? 'She has stopped.' : 'She has stopped. Don’t move. Or hum it back to her: hold <b>H</b>.', 4); };
+G.motherSoothed = () => { UI.message('She goes on with it. She’s moving away.', 2.6); ach('lullaby'); };
+G.onFooled = () => ach('busy');
+G.spatter = () => { if (!THREE.gore.less) blood.splash(0.16, true); };
+shard.ready(); if (shard.me) scene.add(shard.me.root);
+addEventListener('mousedown', (e) => { if (e.button === 0 && G.state === 'play' && G.busy && G.busy.now && G.busy.now.t > 0.3) G.busy.chop(true); });
 const guide = new Guide(G);
 
 // OFFAL: REMASTERED: the original drops body bags on any free tile of a morgue room, so two or three can end up
@@ -197,6 +210,7 @@ function applySettings() {
   camera.fov = s.fov;
   camera.updateProjectionMatrix();
   audio.setVolume(s.vol);
+  if (s.mic && !mic.on && audio.ctx) mic.start(audio.ctx).then((ok) => { if (!ok) { save.settings.mic = false; UI.$('mic').checked = false; UI.message(mic.err, 3); } }); else if (!s.mic && mic.on) mic.stop();
   post.u.bright.value = s.gamma;
   post.height = +s.pix;
   post.setLook(s.look === 'classic' ? 'classic' : 'remastered');
@@ -364,13 +378,14 @@ function loadFloor(depth, seed) {
   G.puzzles = new Puzzles(G, D.puzzles, seed + 17);
   G.drops = []; G.sel = 0;
   placeLoot(depth, seed);
+  if (G.busy) { G.busy.stop(); G.busy.list = []; if (!D.intro && !D.mother && G.mode !== 'hunt') THREE.ownRandom(() => G.busy.place(B, mats, depth < 3 ? 2 : 3)); }
   scene.add(B.group);
   // each kind of floor brings its own light and colour (overtime picks kinds at random)
   const TH = THEMES[D.theme] || THEMES.plant;
   if (D.theme !== 'plant' && G.info.theme !== D.theme) Object.assign(G.info, { lamp: TH.lamp, fog: TH.fog, theme: D.theme, name: G.mode === 'overtime' ? TH.label : G.info.name });
   scene.fog.color.setHex(G.info.fog);
   scene.background.setHex(G.info.fog);
-  post.u.tint.value.set(...TH.tint);
+  post.u.tint.value.set(...(G.tint = TH.tint));
   scene.fog.density = REMASTER ? 0.056 + D.fogBoost * 0.7 + Math.min(depth, 10) * 0.0022 : 0.085 + D.fogBoost + Math.min(depth, 10) * 0.003;
   // the hiring office is just an office: lit, clean, nothing wrong with it yet. The torch can stay off.
   G.officeLight ||= scene.add(new THREE.HemisphereLight(0xfff2dc, 0x5a5044, 0)) && scene.children[scene.children.length - 1];
@@ -382,7 +397,7 @@ function loadFloor(depth, seed) {
   // playing the Foreman: you see what he sees, in red, a good way off
   if (G.mode === 'hunt') scene.fog.density = 0.035;
   for (const l of lampLights) l.color.setHex(G.info.lamp);
-  G.hunters = B.hunterSpawns.slice(0, Math.min(1, D.hunters)).map((p, i) => { const h = new Hunter(G, mats, p, i); scene.add(h.obj); return h; });
+  G.hunters = B.hunterSpawns.slice(0, Math.min(1, D.hunters)).map((p, i) => { const h = D.mother && REMASTER ? new Mother(G, mats, p, i) : new Hunter(G, mats, p, i); scene.add(h.obj); return h; });
   G.flies = B.corpses.map((c) => audio.flies(c.pos));
   // a locker or two has someone in it already, on some floors
   if (!D.intro && B.lockers.length > 2) { const n = B.lockers.length > 6 && Math.random() < 0.5 ? 2 : 1; const pick = B.lockers.slice().sort(() => Math.random() - 0.5).slice(0, n); if (depth % 3 === 2) for (const lk of pick) lk.filled = true; } // (only every third floor: B2, B5, B8, B11)
@@ -409,6 +424,7 @@ function loadFloor(depth, seed) {
     upgradeTree(B.group); // finer primitives before the static parts are welded
   }
   if (!window.__noBake) G.bake = bakeStatic(B.group, [B, G.puzzles, G.hunters, director], B.swingers, L.hall ? 32 : undefined);
+  G.vis = null;
   // B10's storeys: everything that never moves goes in a group per storey, and only the one you're on is drawn
   G.areas = null; G.area = -1;
   if (L.stairs && !window.__noBake) {
@@ -441,6 +457,7 @@ function loadFloor(depth, seed) {
 // (a floor's own film: the forklift only on the factory floor, B10, where it comes up more often than the rest)
 function deathPool() {
   const own = (c) => !FLOOR_FILM[c] || (G.D && G.D[FLOOR_FILM[c]]);
+  if (G.D && G.D.mother && REMASTER) return ['mother'];
   const pool = (save.settings.lessGore ? ['exit', 'beaten', 'smoke'] : CUTSCENES).filter((c) => c !== save.lastCut && own(c));
   for (const c of pool.slice()) if (FLOOR_FILM[c]) pool.push(c, c, c); // (four chances in the draw)
   return pool;
@@ -542,7 +559,8 @@ function startRun(mode = 'story', fresh = false, diff = null, opts = {}) {
   writeSave();
   let snap = opts.resume || null;
   // B10 was rebuilt (a bigger floor, a chain of jobs): a save from the old one starts the new one from the lift
-  if (snap && snap.mode === 'story' && snap.depth === STORY_FLOORS && snap.b10 !== 5) snap = null;
+  if (snap && snap.mode === 'story' && snap.depth === STORY_FLOORS && snap.b10 !== 6) snap = null;
+  if (snap && snap.mode === 'story' && snap.depth === 6 && snap.b10 !== 6) snap = null; // (B6 was the offices)
   if (snap) { G.diff = snap.diff; G.runTime = snap.runTime; G.runTags = snap.runTags; }
   else save.snap = null;
   G.trans = { t: 0.8, loaded: false, next: snap ? snap.depth : mode === 'story' ? st.floor : opts.floor || 1, snap };
@@ -741,7 +759,7 @@ function updateDeath(dt) {
   if (!grab) swing = t < 2.0 ? 0 : Math.min(1, (t - 2.0) / 0.13);
   // the jaw keeps going past where a jaw should stop
   const jaw = grab ? (hit ? Math.min(1.75, 0.6 + (t - LUNGE) * 4.5) + Math.random() * 0.12 : 0.6) : 0.7;
-  poseForeman(h.body, { gait: 0, speed: 0, mode: grab ? 'grab' : 'attack', t, swing, jawOpen: jaw, twitch: grab ? jitter : { x: 0.3, y: 0, z: 0.4, r: 0.5 } });
+  if (h.posed) h.posed(t, grab ? jitter : null, jaw); else poseForeman(h.body, { gait: 0, speed: 0, mode: grab ? 'grab' : 'attack', t, swing, jawOpen: jaw, twitch: grab ? jitter : { x: 0.3, y: 0, z: 0.4, r: 0.5 } });
   h.obj.position.copy(h.pos);
   h.obj.rotation.y = h.yaw;
   h.obj.updateMatrixWorld(true);
@@ -1006,7 +1024,7 @@ function snapshot0() {
   if (!G.B || G.mode === 'hunt' || !['play', 'paused'].includes(G.state) || ['closing', 'sealed'].includes(G.lift.phase)) return null;
   const B = G.B;
   return {
-    v: 1, b10: 5, mode: G.mode, diff: G.diff, depth: G.depth, seed: G.floorSeed, at: Date.now(),
+    v: 1, b10: 6, mode: G.mode, diff: G.diff, depth: G.depth, seed: G.floorSeed, at: Date.now(),
     runTime: G.runTime, runTags: G.runTags, floorTime: G.floorTime,
     p: { x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, tags: player.tags, battery: player.battery, stamina: player.stamina,
       adrenaline: player.adrenaline, light: player.lightOn, crouch: player.crouch, locker: player.hidden ? B.lockers.indexOf(player.hidden) : -1 },
@@ -1107,6 +1125,7 @@ function findInteract() {
     const fx = lk.pos.x + lk.facing.x * 0.6, fz = lk.pos.z + lk.facing.z * 0.6;
     consider({ type: 'locker', lk }, lk.pos, Math.hypot(fx - player.pos.x, fz - player.pos.z), 0.95, 0.4);
   }
+  for (const p of G.busy && !G.D.intro ? G.busy.interactables() : []) consider({ type: 'puzzle', p }, p.pos, Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z), p.range, p.minFacing, 0.1);
   for (const p of G.puzzles.interactables()) consider({ type: 'puzzle', p }, p.pos, Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z), p.range, p.minFacing, 0.3);
   for (const d of G.drops || []) consider({ type: 'drop', d }, d.pos, Math.hypot(d.pos.x - player.pos.x, d.pos.z - player.pos.z), 1.5, 0.5, 0.4);
   return best;
@@ -1405,6 +1424,7 @@ function harvest(c) {
   G.runTags++;
   ach('firsttag');
   if (G.runTags === 1) director.queue('face', 6 + Math.random() * 5);
+  if (REMASTER && !G.inv.shard) { G.inv.shard = true; setTimeout(() => { if (G.state === 'play') { UI.message('There’s something in his fist. A curved piece of brown glaze. It’s warm. Hold <b>V</b> to look through it.', 7); audio.whisper(player.pos); } }, 3600); }
   const got = G.B.lift.inserted + player.tags + (G.drops || []).reduce((a, d) => a + (d.k === 'tag' ? d.data.n : 0), 0);
   if (got >= G.D.tags) {
     // the last one: and now he knows exactly where you are
@@ -1540,7 +1560,8 @@ function throwBack(dt) {
   const { grid, W, H } = G.L;
   for (let t = 0.3; t < d; t += 0.3) { const x = ((_at.x + _dir.x * t) / 2) | 0, z = ((_at.z + _dir.z * t) / 2) | 0; if (x < 0 || z < 0 || x >= W || z >= H || !grid[z * W + x]) { d = t; break; } }
   bounce.userData.d = (bounce.userData.d ?? d) + (d - (bounce.userData.d ?? d)) * Math.min(1, dt * 12); d = bounce.userData.d;
-  const on = player.torch.intensity; player.torch.intensity = on * Math.min(1.25, 0.34 + 0.2 * d);
+  for (const it of G.vis ? G.vis.heavy : []) if (!it.far) { const ex = it.p.x - _at.x, ez = it.p.z - _at.z, r = Math.hypot(ex, ez); if (r < d && (ex * _dir.x + ez * _dir.z) / Math.max(r, 0.01) > 0.9) d = Math.max(0.5, r); } // (and what stands in the beam)
+  const on = player.torch.intensity; player.torch.intensity = on * Math.min(1.2, 0.24 + 0.2 * d);
   bounce.position.copy(_at).addScaledVector(_dir, Math.max(0.2, d - 0.55)); bounce.intensity = on * 0.085 / (1 + d * 0.22);
 }
 const _fwd = new THREE.Vector3();
@@ -1554,7 +1575,8 @@ function updateLamps(t) {
     else if (l.state === 'flicker') {
       const n = Math.sin(t * 13 + l.phase) + Math.sin(t * 7.3 + l.phase * 2) + Math.sin(t * 31 + l.phase * 3);
       on = n > -1.1 ? 1 : 0.04;
-    } else if (l.state === 'lift') on = G.lift.phase === 'sealed' ? (Math.random() < 0.7 ? 1 : 0.1) : 0.92 + Math.sin(t * 40) * 0.05;
+    } else if (l.state === 'oil') on = 0.86 + 0.08 * Math.sin(t * 9 + l.phase) * Math.sin(t * 5.3 + l.phase) + 0.05 * Math.sin(t * 2.1 + l.phase);
+    else if (l.state === 'lift') on = G.lift.phase === 'sealed' ? (Math.random() < 0.7 ? 1 : 0.1) : 0.92 + Math.sin(t * 40) * 0.05;
     if (G.lampKill > 0 && l.state !== 'lift' && Math.abs(l.pos.x - pp.x) + Math.abs(l.pos.z - pp.z) < 28) on = Math.random() < 0.08 ? 1 : 0;
     l.on = on;
     if (l.obj) l.obj.userData.bulb.material = on > 0.5 ? mats.lampOn : mats.lampOff;
@@ -1568,12 +1590,13 @@ function updateLamps(t) {
     // a lamp's shadow cube is six renders: redrawn when the lamp changes, otherwise one lamp per frame in turn
     if (light.castShadow) {
       light.shadow.autoUpdate = false;
-      if (l && (light.userData.lamp !== l || lampTurn % Math.max(1, GFX.lampShadows) === i)) light.shadow.needsUpdate = true;
+      // (redrawn every frame only while something that moves is by it; otherwise a few times a second, for what swings)
+      if (l && (light.userData.lamp !== l || (REMASTER ? lampTurn % (G.hunters.some((h) => Math.abs(h.pos.x - l.pos.x) + Math.abs(h.pos.z - l.pos.z) < 11) ? 2 : 16) === i % 2 : lampTurn % Math.max(1, GFX.lampShadows) === i))) light.shadow.needsUpdate = true;
       light.userData.lamp = l;
     }
     if (!l) { light.intensity = 0; return; }
     light.position.copy(l.pos);
-    light.intensity = l.on * (l.state === 'lift' ? 6 : REMASTER ? 17 : 13);
+    light.intensity = l.on * (l.state === 'lift' ? 6 : l.state === 'oil' ? 9 : REMASTER ? 17 : 13);
     if (l.on > 0.5 && Math.hypot(l.pos.x - pp.x, l.pos.z - pp.z) < 3) player.lit = true;
   });
 }
@@ -1640,12 +1663,17 @@ function updateGame(dt, t) {
   G.lampKill -= dt;
   G.torchKill -= dt;
   G.slowT -= dt;
-  G.frozen = UI.keypad.isOpen;
+  G.humKey = !!(G.D.mother && keys.has('KeyH') && !player.hidden);
+  mic.update(dt); if (mic.on && !G.D.mother && mic.level > 0.3 && (G.micT = (G.micT || 0) - dt) < 0) { G.micT = 0.45; G.noise(player.pos, 3 + mic.level * 15, mic.level > 0.8, 'other'); }
+  const working = !!(G.busy && G.busy.update(dt, tapped, keys)); if (G.state !== 'play') return;
+  G.eye = REMASTER ? shard.update(dt, keys.has('KeyV'), camera.aspect) : null;
+  G.frozen = UI.keypad.isOpen || working || !!G.eye;
   const listen = keys.has('KeyQ') && !player.hidden && !G.frozen;
   if (listen !== !!G.listening) { G.listening = listen; audio.setListen(listen); }
   player.update(dt, G);
   updateArea();
   throwBack(dt);
+  if (REMASTER && !G.areas) { G.vis ||= new Vis(G.L, G.B.group); G.vis.update(G.eye || camera); }
   if (torchHand) torchHand.update(dt);
   if (motes) { camera.updateMatrixWorld(); motes.update(dt, camera, player.torch, renderer.getDrawingBufferSize(_buf).y * post.q.scale); }
   for (const h of G.hunters) h.update(dt, t);
@@ -1862,7 +1890,7 @@ function fillSettings() {
   UI.$('fps').value = String(s.fps ?? 0);
   UI.$('devMode2').checked = !!s.dev;
   for (const id of ['grade', 'blood', 'contrast', 'vignette', 'filter', 'filterAmt', 'dust']) UI.$(id).value = String(s[id] ?? (id === 'grade' || id === 'filter' ? 0 : 1));
-  UI.$('shake').checked = s.shake;
+  UI.$('shake').checked = s.shake; UI.$('mic').checked = !!s.mic;
   for (const id of ['fov', 'beam', 'power']) UI.$(id).value = s[id];
   for (const id of ['invert', 'bob', 'hints', 'captions', 'lessGore']) UI.$(id).checked = !!s[id];
   syncFullscreenUI();
@@ -1885,7 +1913,7 @@ UI.$('fullscreen').addEventListener('input', () => {
   writeSave();
   setFullscreen(save.settings.fullscreen);
 });
-const CHECKS = ['shake', 'invert', 'bob', 'hints', 'captions', 'lessGore'];
+const CHECKS = ['shake', 'invert', 'bob', 'hints', 'captions', 'lessGore', 'mic'];
 // ---------- remastered graphics settings (gfx.js) ----------
 // the preset fills every option in; touching one option makes the set Custom, starting from what was showing
 function fillGfx() {
@@ -2493,7 +2521,7 @@ function frame(now) {
     u.warm.value = G.cutscene && G.cutscene.fire && !(G.cutscene.kind === 'smoke' && !(G.cutscene.fire.amount > 0)) ? 1 : 0; // (Smoke Break: only once he's set it alight)
     u.health.value = G.state === 'dying' || G.state === 'huntcine' ? 1 : u.health.value;
     if (G.cutscene) { if (G.cutscene.ready) post.render(G.cutscene.scene, G.cutscene.cam); else blank(); }
-    else if (G.B) { if (G.state === 'transition' && G.warming) blank(); else post.render(scene, camera); }
+    else if (G.B) { if (G.state === 'transition' && G.warming) blank(); else { const eye = G.state === 'play' ? G.eye : null; if (!eye && shard.on) { shard.off(); G.eye = null; } if (eye) { u.tint.value.set(1.35, 0.6, 0.48); u.hidden.value = 1; u.tear.value += 0.3 + shard.heat * 0.9; u.fear.value = Math.max(u.fear.value, 0.35 + shard.heat * 0.6); } else if (G.tint) u.tint.value.set(...G.tint); post.render(scene, eye || camera); } }
   }
   blood.update(dt);
   endFrame();
