@@ -1324,7 +1324,7 @@ export function buildLevel(L, mats) {
         banks++;
       }
       for (const b of out.drawerBanks.slice(-banks)) {
-        for (let k = 0; k < 1 + (rng() * 2 | 0); k++) { const d = rng.pick(b.drawers); d.open = d.target = 0.5 + rng() * 0.9; d.grp.position.z = d.open; }
+        for (let k = 0; k < 1 + (rng() * 2 | 0); k++) { const d = rng.pick(b.drawers); d.open = d.target = 0.5 + rng() * 0.9; d.grp.position.z = d.open; if (d.grp.userData.inner) d.grp.userData.inner.visible = true; }
       }
       const inner = rng.shuffle(interior(r)).filter(([x, y]) => L.theme === 'plant' || canBlock(x, y));
       if (inner.length) {

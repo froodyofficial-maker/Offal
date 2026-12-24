@@ -934,6 +934,7 @@ export function makeLamp(mats, kind) {
 }
 
 export function ceilingRail(mats, len) {
+  if (hasMachine('rail')) { const q = machine(mats, 'rail'), n = Math.max(1, Math.round(len)), out = new THREE.Group(); for (let i = 0; i < n; i++) { const c = i ? q.clone() : q; c.position.set((i + 0.5) * (len / n) - len / 2, WALL_H, 0); c.scale.x = len / n; c.traverse((o) => { o.castShadow = false; }); out.add(c); } return out; }
   const r = mesh(box(len, 0.06, 0.05), mats.darkMetal, false);
   r.position.y = WALL_H - 0.03;
   return r;
@@ -969,13 +970,14 @@ export function makeLift(mats, slots) {
   const plate = mesh(box(1.9, 0.06, 1.9), mats.darkMetal);
   plate.position.y = 0.03;
   g.add(plate);
+  const real = hasMachine('liftcab'); if (real) { plate.visible = false; g.add(machine(mats, 'liftcab')); }
   const bars = new THREE.Group();
-  for (let i = 0; i < 13; i++) {
+  if (real) bars.add(machine(mats, 'liftgate')); else for (let i = 0; i < 13; i++) {
     const b = mesh(cyl(0.012, 0.012, WALL_H - 0.2, 4), mats.chain, false);
     b.position.set(-0.95 + i * 0.158, (WALL_H - 0.2) / 2, 0);
     bars.add(b);
   }
-  for (const y of [0.1, 1.2, WALL_H - 0.3]) {
+  if (!real) for (const y of [0.1, 1.2, WALL_H - 0.3]) {
     const r = mesh(box(1.95, 0.04, 0.03), mats.chain, false);
     r.position.y = y;
     bars.add(r);
@@ -987,14 +989,14 @@ export function makeLift(mats, slots) {
   bulb.position.set(0, WALL_H - 0.25, 0.2);
   g.add(bulb);
   const cage = mesh(sph(0.1, 6), new THREE.MeshBasicMaterial({ color: 0x111111, wireframe: true }), false);
-  cage.position.copy(bulb.position);
+  cage.position.copy(bulb.position); cage.visible = !real;
   g.add(cage);
   // tag panel on the right-hand wall
   const panel = new THREE.Group();
   panel.position.set(0.94, 1.3, 0.1);
   panel.rotation.y = -Math.PI / 2;
   const back = mesh(box(0.5, 0.7, 0.06), mats.rust[0]);
-  panel.add(back);
+  if (real) panel.add(machine(mats, 'liftpanel')); else panel.add(back);
   const lights = [];
   for (let i = 0; i < slots; i++) {
     const l = mesh(sph(0.025, 6), new THREE.MeshBasicMaterial({ color: 0x220806 }), false);
@@ -1011,7 +1013,7 @@ export function makeLift(mats, slots) {
   arm.position.y = 0.1;
   const knob = mesh(sph(0.03, 6), new THREE.MeshPhongMaterial({ color: 0x6a0a06 }), false);
   knob.position.y = 0.2;
-  lever.add(arm, knob);
+  if (real) lever.add(machine(mats, 'liftlever')); else lever.add(arm, knob);
   lever.rotation.z = 0.6;
   panel.add(lever);
   g.add(panel);
@@ -1210,9 +1212,10 @@ export function drawerBank(mats, rng, labelTex, bodies = 0.6) {
     handle.position.set(0, -0.12, 0.31);
     const tray = mesh(box(0.5, 0.03, 1.8), mats.steel, false);
     tray.position.set(0, -0.2, -0.62);
-    if (real) { const d = machine(mats, 'fridge_door'); d.position.z = 0.27; grp.add(d, machine(mats, 'fridge_tray')); } else grp.add(front, handle, tray);
-    if (rng() < bodies) { const b = trayBody(mats, rng); grp.add(b); layOn(b, -0.25, 0.25, -1.5, 0.22, -0.185, 0.02); }
-    if (THREE.REMASTERED) THREE.ownRandom(() => bakeLocal(grp)); // the game only ever slides the drawer: weld what's in it
+    const inner = real ? new THREE.Group() : grp; // (what's behind a shut door isn't drawn)
+    if (real) { const d = machine(mats, 'fridge_door', { chrome: 'ss' }); d.position.z = 0.27; d.traverse((o) => { o.castShadow = false; }); grp.add(d); inner.add(machine(mats, 'fridge_tray')); } else grp.add(front, handle, tray);
+    if (rng() < bodies) { const b = trayBody(mats, rng); inner.add(b); layOn(b, -0.25, 0.25, -1.5, 0.22, -0.185, 0.02); }
+    if (THREE.REMASTERED) THREE.ownRandom(() => { bakeLocal(grp); if (real) { bakeLocal(inner); inner.visible = false; grp.add(inner); grp.userData.inner = inner; } }); // the game only ever slides the drawer: weld what's in it
     group.add(grp);
     drawers.push({ grp, local: new THREE.Vector3(x, y, 0.3), open: 0, target: 0 });
   }

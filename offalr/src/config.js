@@ -40,7 +40,7 @@ const STORY = [
   { name: 'THE CANTEEN', quote: 'Hot meals, every shift, at three. He won’t eat down here. Somebody in the kitchen is humming.', lamp: 0xffc890, fog: 0x060402, theme: 'offices',
     size: 48, rooms: 15, tags: 5, hunters: 2, puzzles: ['keycard'], mother: true, deadLamps: 0.24 }, // (the theme key is an old name: this is the works canteen. mother.js)
   { name: 'THE PROCESSING LINE', quote: 'The belts stopped in 1998. Nobody told the meat.', lamp: 0xffcf90, fog: 0x070403, theme: 'processing',
-    size: 50, rooms: 14, tags: 6, hunters: 2, puzzles: ['scale', 'keypad'] },
+    size: 50, rooms: 14, tags: 6, hunters: 2, puzzles: ['scale', 'keypad'], deadLamps: 0.3, bright: 1.7 },
   { name: 'DEEP FREEZE', quote: 'Minus twenty. The meat is racked to the ceiling, and some of it is wrapped like people.', lamp: 0xd8ecff, fog: 0x0c1014, theme: 'freezer',
     size: 52, rooms: 16, tags: 6, hunters: 2, puzzles: ['meatkey'] },
   { name: 'THE QUIET LINE', quote: 'Everything the line made ends up in the smokehouse. The fires never went out.', lamp: 0xffa860, fog: 0x0a0503,
@@ -115,7 +115,7 @@ export function difficulty(depth, mode = 'story', rng = Math.random, diffKey = '
   if (depth === 0) return { ...base, ...pace, batteries: 0, size: 14, rooms: 4, tags: 0, hunters: 0, puzzles: ['notice'], adrenaline: 0, gore: 0, screamers: 0, deadLamps: 0.1, theme: 'offices', intro: true };
   if (mode === 'story') {
     const f = STORY[Math.min(depth, STORY_FLOORS) - 1];
-    return { ...base, ...pace, batteries: batteriesFor(f.size, diffKey), size: f.size, rooms: f.rooms, tags: f.tags, hunters: f.hunters, puzzles: f.puzzles.slice(), finale: !!f.finale, mother: !!f.mother, chain: !!f.chain, hall: !!f.hall, storeys: !!f.storeys, width: f.width || 0, ceil: f.ceil || 0,
+    return { ...base, ...pace, batteries: batteriesFor(f.size, diffKey), size: f.size, rooms: f.rooms, tags: f.tags, hunters: f.hunters, puzzles: f.puzzles.slice(), finale: !!f.finale, mother: !!f.mother, bright: f.bright || 1, chain: !!f.chain, hall: !!f.hall, storeys: !!f.storeys, width: f.width || 0, ceil: f.ceil || 0,
       fogBoost: (f.fogBoost || 0) + ((THEMES[f.theme || 'plant'] || {}).fogBoost || 0), deadLamps: f.deadLamps ?? base.deadLamps, theme: f.theme || 'plant', pool: f.pool, glass: f.glass || 0 };
   }
   // overtime: endless, and the puzzles are a lottery

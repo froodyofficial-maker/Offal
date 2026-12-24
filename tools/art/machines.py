@@ -168,5 +168,121 @@ def cabinet(): # steel and glass, for what they kept
         op = 0 if s < 0 else 68; m.at(s * .715, 0, .375, op); f = m.box('green', .71, 1.76, .02, -s * .357, .97, 0, b=.004); m.cut(f, m.box('green', .62, 1.66, .06, -s * .357, .97, 0, b=0)); m.box('glass', .62, 1.66, .004, -s * .357, .97, 0, b=0); m.box('chrome', .012, .12, .02, -s * .685, 1.0, .02, b=.004); [m.cyl('green', .009, .07, 0, y, 0, n=10) for y in (.3, .97, 1.64)]; m.at()
     return m
 
+# ---------- the lift ----------
+@model
+def liftcab():
+    m = Model('liftcab', False); H = 2.96; m.box('iron', 1.94, .05, 1.94, 0, .025, 0, b=.006)
+    for i in range(17): # chequer plate: raised tears, the way they roll it
+        for k in range(17): x, z = -.88 + i * .11, -.88 + k * .11; m.box('iron', .052, .006, .013, x, .0515, z, b=0, ry=45 if (i + k) % 2 else -45)
+    for x in (-.94, .94):
+        for z in (-.94, .94): m.box('yellow' if z < 0 else 'green', .07, H, .07, x, H / 2, z)
+        for y in (.32, 1.02, 2.62): m.box('green', .045, .06, 1.82, x, y, 0)
+        m.box('green', .012, .26, 1.82, x, .17, 0, b=.002); m.tube('iron', [(x * .93, 1.02, -.8), (x * .93, 1.02, .8)], .018, smooth=0); [m.box('iron', .06, .03, .03, x * .97, 1.02, z) for z in (-.7, 0, .7)]
+        for i in range(12): # the mesh: flat bar, woven corner to corner, riveted where it crosses
+            z = -.88 + i * .16
+            for d in (1, -1): a, b = z, z + d * .8; lo = max(-.90, min(.90, a)); hi = max(-.90, min(.90, b)); f = lambda q: 1.06 + (q - a) / (b - a) * 1.54; m.tube('iron', [(x + d * .006, f(lo), lo), (x + d * .006, f(hi), hi)], .0065, smooth=0, n=5) if abs(hi - lo) > .05 else None
+    m.box('green', 1.82, .06, .045, 0, 1.02, .94); m.box('green', 1.82, .06, .045, 0, .32, .94); m.box('green', 1.82, .06, .045, 0, 2.62, .94); m.box('green', 1.82, .26, .012, 0, .17, .94, b=.002)
+    for x in (-.46, 0, .46): m.box('green', .05, 1.62, .035, x, 1.82, .94)
+    m.box('iron', 1.94, .10, .05, 0, H - .06, -.95); m.box('iron', 1.90, .035, .09, 0, .062, -.93)
+    for z in (-.6, 0, .6): m.box('green', 1.9, .06, .05, 0, H - .05, z)
+    for i in range(14): m.box('iron', .012, .03, 1.86, -.91 + i * .14, H - .1, 0, b=0)
+    m.cyl('iron', .11, .06, 0, H - .13, .2, n=26); m.lathe('iron', [(.105, 0), (.112, 0), (.112, -.012), (.105, -.012)], 0, H - .20, .2, n=26)
+    for i in range(8): a = i * math.pi / 4; m.tube('iron', [(math.sin(a) * .108, H - .16, .2 + math.cos(a) * .108), (math.sin(a) * .11, H - .27, .2 + math.cos(a) * .11), (math.sin(a) * .05, H - .36, .2 + math.cos(a) * .05), (0, H - .375, .2)], .0045, n=6, smooth=3)
+    m.tube('rubber', [(.92, 1.62, .1), (.92, 2.2, .12), (.90, 2.8, .14), (.6, H - .1, .18), (.1, H - .1, .2)], .014); return m
+@model
+def liftgate(): # a folding gate, shut: pivots and crossed flats, on a track. Origin at the sill, the gate in z 0
+    m = Model('liftgate', False); H = 2.72
+    for i in range(12): x = -.94 + i * .171; m.box('iron', .018, H, .010, x, H / 2 + .02, 0, b=.002); m.cyl('ss', .018, .014, x, .03, 0, axis='z', n=16); m.cyl('ss', .018, .014, x, H + .02, 0, axis='z', n=16)
+    for y0 in (.15, .95, 1.75):
+        for i in range(11):
+            x = -.94 + i * .171
+            for d in (0, 1): m.tube('iron', [(x, y0 + (0 if d else .62), .009 + d * .006), (x + .171, y0 + (.62 if d else 0), .009 + d * .006)], .0062, smooth=0, n=5)
+        for i in range(12): x = -.94 + i * .171; [m.cyl('ss', .009, .02, x, y0 + q, .012, axis='z', n=10, b=0) for q in (0, .62)]
+        for i in range(11): m.cyl('ss', .009, .022, -.94 + (i + .5) * .171, y0 + .31, .014, axis='z', n=10, b=0)
+    m.box('iron', .05, .34, .05, .90, 1.15, .03, b=.01); m.tube('brass', [(.90, 1.02, .05), (.90, 1.05, .10), (.90, 1.25, .10), (.90, 1.28, .05)], .011); return m
+@model
+def liftpanel(): # 0.5 x 0.7, facing +z; the lamps and the lever go on in the game
+    m = Model('liftpanel', False); m.gore = lambda V: np.exp(-((V[:, 0] / .12) ** 2 + ((V[:, 1] + .12) / .16) ** 2)) * .8
+    m.box('green', .52, .72, .08, 0, 0, -.012, b=.01); m.box('ss', .46, .66, .006, 0, 0, .030, b=.002); m.bolts('ss', [(x, y, .034) for x in (-.21, .21) for y in (-.31, .31)], r=.007, h=.005)
+    for i in range(6): x, y = -.18 + (i % 3) * .18, .2 - i // 3 * .12; m.lathe('chrome', [(.026, 0), (.038, 0), (.038, .008), (.030, .014), (.026, .010)], x, y, .032, axis='z', n=22)
+    m.box('brass', .20, .075, .010, 0, -.08, .035, b=.004); m.box('iron', .20, .16, .012, 0, -.25, .034, b=.004); m.lathe('ss', [(.028, 0), (.034, 0), (.034, .012), (.020, .018), (0, .018)], 0, -.22, .036, axis='z', n=22); [m.box('ss', .012, .03, .010, x, -.19, .04, b=.002) for x in (-.085, .085)]
+    m.tube('ss', [(.2, .36, -.01), (.2, .75, -.01), (.2, 1.2, -.01)], .016, smooth=0); m.cyl('ss', .026, .03, .2, .37, -.01, n=16); return m
+@model
+def liftlever(): m = Model('liftlever', False); m.poly('chrome', [(-.018, 0), (.018, 0), (.011, .19), (-.011, .19)], .014, b=.003); m.lathe('red', [(0, .036), (.018, .031), (.030, .016), (.033, 0), (.030, -.016), (.018, -.031), (0, -.036)], 0, .215, 0, n=22); return m
+
+# ---------- what has to be put right ----------
+@model
+def fusebox(): # 0.7 x 0.8, its back at z -.06; the fuses go in at z .07
+    m = Model('fusebox', False); b = m.box('grey', .72, .82, .15, 0, 0, .01, b=.008); m.cut(b, m.box('grey', .66, .76, .15, 0, 0, .035, b=0)); m.box('black', .60, .70, .02, 0, 0, -.045, b=.004)
+    for i in range(6): y = .25 - i * .1; [m.box('enamel', .075, .058, .05, x, y, -.005, b=.008) for x in (-.115, .115)]; [m.box('copper', .03, .03, .028, x, y, .03, b=.003) for x in (-.10, .10)]; [m.tube('rubber', [(x, y, .02), (x * 1.6, y + .01, .02), (x * 1.9, y - .06, .01), (x * 1.95, -.36, 0)], .006, n=6) for x in (-.115, .115)]
+    for x in (-.255, .255): m.box('copper', .022, .62, .008, x, -.02, -.02, b=.002)
+    m.at(-.36, 0, .085, -118); d = m.box('grey', .70, .80, .016, .35, 0, 0, b=.004); m.box('grey', .66, .02, .02, .35, .385, -.012, b=.002); m.box('grey', .66, .02, .02, .35, -.385, -.012, b=.002); m.box('iron', .03, .10, .02, .665, 0, .016, b=.004); m.box('yellow', .16, .16, .002, .35, .10, .0095, b=0); m.at()
+    for y in (-.28, .28): m.cyl('iron', .012, .10, -.362, y, .088, n=12)
+    for x in (-.18, 0, .18): m.tube('ss', [(x, .40, 0), (x, 1.0, 0), (x, 1.68, 0)], .020, smooth=0); m.cyl('ss', .031, .035, x, .425, 0, n=6, b=.002)
+    m.tube('ss', [(.1, -.41, 0), (.1, -.7, 0), (.1, -1.29, 0)], .020, smooth=0); return m
+@model
+def valvebody(): # on a riser; the wheel sits at z .09
+    m = Model('valvebody', False); m.gore = lambda V: np.exp(-((V[:, 1]) / .2) ** 2) * .25
+    m.tube('pipe', [(0, -1.24, -.045), (0, 1.74, -.045)], .052, smooth=0, n=18); [m.cyl('pipe', .090, .024, 0, y, -.045, n=26) for y in (-.17, -.143, .143, .17)]; [m.bolts('iron', [(math.cos(a) * .072, y, -.045 + math.sin(a) * .072) for a in np.arange(8) * math.pi / 4], axis='y', r=.008) for y in (-.186, .157)]
+    m.lathe('iron', [(.06, -.13), (.075, -.08), (.082, 0), (.075, .08), (.06, .13)], 0, 0, -.045, n=26); m.cyl('iron', .055, .07, 0, 0, .02, axis='z', n=24); m.cyl('iron', .072, .016, 0, 0, .045, axis='z', n=24); m.cyl('ss', .012, .10, 0, 0, .09, axis='z', n=14); m.cyl('brass', .026, .02, 0, 0, .064, axis='z', n=6, b=.002)
+    for y in (-.95, 1.2): m.box('iron', .17, .035, .012, 0, y, -.10, b=.003); m.ring('iron', .055, .008, 0, y, -.045, n=22, m=6)
+    m.cyl('brass', .016, .08, .07, .23, -.01, axis='x', n=12); m.cyl('brass', .048, .03, .135, .24, .02, axis='z', n=26); m.cyl('white', .041, .004, .135, .24, .036, axis='z', n=26, b=0); m.box('black', .003, .034, .002, .143, .246, .039, b=0, rz=-50); return m
+@model
+def valvewheel():
+    m = Model('valvewheel', False); m.gore = lambda V: .25 + 0 * V[:, 0]; m.lathe('red', [(.2 + .024 * math.cos(t) * (1 + .0), .024 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 13)], axis='z', n=40)
+    for k in range(5): a = k * 72; m.poly('red', [(.03, -.016), (.105, -.010), (.185, -.013), (.185, .013), (.105, .010), (.03, .016)], .016, 0, 0, -.004, rz=a + 90, b=.004)
+    for k in range(20): a = k * math.pi / 10; m.lathe('red', [(0, .030), (.012, .026), (.014, .018), (.008, .012)], math.cos(a) * .2, math.sin(a) * .2, -.004, axis='z', n=8)
+    m.lathe('red', [(.0, -.02), (.04, -.02), (.044, .008), (.034, .022), (0, .022)], axis='z', n=24); m.cyl('ss', .017, .014, 0, 0, .028, axis='z', n=6, b=.002); return m
+@model
+def breakerbox(): # 0.6 x 0.9 x 0.15
+    m = Model('breakerbox', False); m.gore = lambda V: np.exp(-((V[:, 0] / .15) ** 2 + ((V[:, 1] + .02) / .2) ** 2)) * .5
+    m.box('grey', .62, .92, .15, 0, 0, 0, b=.01); m.box('grey', .56, .86, .014, 0, 0, .077, b=.004); m.box('black', .12, .40, .012, 0, .17, .086, b=.004); [m.box('ss', .014, .44, .016, x, .17, .088, b=.003) for x in (-.072, .072)]; m.lathe('iron', [(.05, 0), (.05, .014), (.03, .024), (0, .024)], 0, 0, .084, axis='z', n=26)
+    m.bolts('ss', [(x, y, .085) for x in (-.255, .255) for y in (-.40, .40)], r=.008, h=.005); m.lathe('chrome', [(.042, 0), (.055, 0), (.055, .012), (.046, .02), (.042, .014)], .22, .36, .083, axis='z', n=24); m.box('iron', .03, .09, .022, -.25, -.02, .09, b=.005)
+    for i in range(5): m.box('grey', .20, .012, .02, -.14, -.12 - i * .024 + .05, .085, b=.002, rx=35)
+    for x in (-.16, .16): m.tube('ss', [(x, .45, -.02), (x, 1.68, -.02)], .026, smooth=0, n=14); m.cyl('ss', .038, .04, x, .48, -.02, n=6, b=.002)
+    return m
+@model
+def breakerlever(): m = Model('breakerlever', False); [m.poly('iron', [(-.022, -.03), (.022, -.03), (.016, .40), (-.016, .40)], .010, 0, 0, z, b=.003) for z in (-.012, .012)]; m.cyl('ss', .02, .05, 0, 0, 0, axis='z', n=18); m.cyl('red', .030, .20, 0, .42, 0, axis='x', n=22, b=.010); m.bolts('ss', [(0, .37, .018)], r=.008); return m
+@model
+def scale(): # 0.9 square, 0.12 high; the dial's face goes on at y 1.45, z -.36
+    m = Model('scale'); m.gore = lambda V: np.exp(-((V[:, 1] - .12) / .04) ** 2) * .65; m.box('iron', .94, .05, .94, 0, .035, 0, b=.008); m.box('ss', .90, .03, .90, 0, .105, 0, b=.008); m.box('iron', .84, .05, .84, 0, .075, 0)
+    for i in range(12):
+        for k in range(12): m.box('ss', .038, .004, .010, -.385 + i * .07, .121, -.385 + k * .07, b=0, ry=45 if (i + k) % 2 else -45)
+    m.lathe('green', [(.10, 0), (.10, .03), (.055, .06), (.045, .12), (.042, 1.1), (.055, 1.14), (.055, 1.18), (0, 1.18)], 0, .10, -.42, n=28); h = m.box('green', .70, .42, .16, 0, 1.45, -.45, b=.05); m.box('chrome', .64, .34, .014, 0, 1.45, -.372, b=.004); m.box('green', .20, .06, .12, 0, 1.22, -.43, b=.012); m.box('brass', .16, .035, .004, 0, 1.225, -.367, b=.001); m.lathe('chrome', [(.02, 0), (.028, .01), (.028, .03), (0, .034)], .36, 1.45, -.45, axis='x', n=18); return m
+@model
+def keypad(): # 0.16 x 0.24, facing +z
+    m = Model('keypad', False); m.gore = lambda V: .55 + 0 * V[:, 0]; m.box('grey', .19, .27, .05, 0, 0, -.01, b=.010); m.box('ss', .165, .245, .008, 0, 0, .016, b=.003); m.box('black', .10, .035, .006, -.02, .092, .02, b=.002)
+    for r in range(4):
+        for c in range(3): m.box('ss', .032, .030, .014, (c - 1) * .044, .038 - r * .040, .024, b=.004)
+    m.bolts('ss', [(x, y, .02) for x in (-.073, .073) for y in (-.113, .113)], r=.005, h=.003); m.tube('ss', [(0, .13, -.01), (0, .5, -.01), (0, 1.60, -.01)], .013, smooth=0); m.cyl('ss', .02, .025, 0, .15, -.01, n=6, b=.002); return m
+
+# ---------- overhead ----------
+@model
+def rail(): # one metre of the overhead rail, its top at y 0
+    m = Model('rail', False); m.box('iron', 1.0, .010, .07, 0, -.005, 0, b=0); m.box('iron', 1.0, .075, .008, 0, -.045, 0, b=0); m.box('iron', 1.0, .012, .055, 0, -.088, 0, b=0); m.box('iron', .06, .012, .16, 0, -.006, 0, b=.002); m.bolts('iron', [(0, -.015, z) for z in (-.055, .055)], axis='y', r=.010); return m
+@model
+def trolley(): # runs on it: two wheels and a hook. Hangs from y 0
+    m = Model('trolley', False); m.gore = lambda V: np.clip(-V[:, 1] / .3, 0, 1) * .5; [m.cyl('ss', .034, .016, x, -.052, z, axis='z', n=22) for x in (-.05, .05) for z in (-.018, .018)]; [m.poly('iron', [(-.08, -.03), (.08, -.03), (.05, -.12), (.02, -.17), (-.02, -.17), (-.05, -.12)], .008, 0, 0, z, b=.002) for z in (-.036, .036)]; m.cyl('ss', .012, .09, 0, -.15, 0, axis='z', n=12); m.tube('ss', [(0, -.15, 0), (0, -.24, 0), (.005, -.30, 0), (.045, -.35, 0), (.05, -.41, 0), (0, -.445, 0), (-.05, -.42, 0), (-.058, -.37, 0)], .0085, n=10); return m
+@model
+def pipelen(): # 1.2 m of main along x at y 0, a flange in the middle, its bracket to the wall at z -.25
+    m = Model('pipelen', False); m.cyl('pipe', .17, 1.2, 0, 0, 0, axis='x', n=30, b=0); [m.cyl('pipe', .235, .030, x, 0, 0, axis='x', n=34) for x in (-.017, .017)]; [m.bolts('iron', [(x, math.cos(a) * .205, math.sin(a) * .205) for a in np.arange(12) * math.pi / 6 + .2], axis='x', r=.012, h=.012) for x in (-.038, .038)]
+    m.ring('iron', .182, .012, .40, 0, 0, axis='x', n=30, m=6); m.box('iron', .05, .05, .26, .40, -.20, -.12); m.box('iron', .09, .20, .014, .40, -.20, -.243, b=.003); m.tube('copper', [(-.6, .215, -.14), (.6, .215, -.14)], .012, smooth=0); m.tube('ss', [(-.6, -.26, -.20), (.6, -.26, -.20)], .016, smooth=0); return m
+@model
+def pipevalve():
+    m = Model('pipevalve', False); m.lathe('iron', [(.17, -.2), (.23, -.12), (.25, 0), (.23, .12), (.17, .2)], axis='x', n=30); m.cyl('iron', .10, .22, 0, .26, 0, n=26); m.cyl('iron', .15, .03, 0, .36, 0, n=28); m.cyl('ss', .018, .26, 0, .48, 0, n=14); m.ring('red', .16, .016, 0, .58, 0, n=34); [m.box('red', .31, .014, .022, 0, .58, 0, b=.004, ry=a) for a in (0, 60, 120)]; return m
+@model
+def ivstand():
+    m = Model('ivstand'); [(m.tube('chrome', [(0, .11, 0), (math.sin(a) * .12, .10, math.cos(a) * .12), (math.sin(a) * .27, .075, math.cos(a) * .27)], .011), m.cyl('rubber', .026, .018, math.sin(a) * .27, .027, math.cos(a) * .27, axis='x', n=18, ry=math.degrees(a)), m.cyl('ss', .006, .05, math.sin(a) * .27, .055, math.cos(a) * .27, n=8)) for a in np.arange(5) * 2 * math.pi / 5]
+    m.cyl('chrome', .013, 1.1, 0, .64, 0, n=16); m.cyl('chrome', .009, .85, 0, 1.55, 0, n=14); m.cyl('black', .022, .05, 0, 1.18, 0, n=18); m.cyl('black', .010, .035, .03, 1.18, 0, axis='x', n=12)
+    for a in range(4): t = a * math.pi / 2; s, c = math.sin(t), math.cos(t); m.tube('chrome', [(0, 1.95, 0), (s * .06, 1.97, c * .06), (s * .13, 1.96, c * .13), (s * .15, 1.98, c * .15), (s * .15, 2.0, c * .15)], .005, n=8)
+    return m
+@model
+def bag_drip(): m = Model('bag_drip', False); m.lathe('glass', [(0, 0), (.02, .004), (.05, .03), (.058, .10), (.055, .19), (.03, .225), (.012, .235), (0, .235)], n=20); m.lathe('water', [(0, .004), (.018, .008), (.046, .032), (.053, .09), (.0, .09)], n=20); m.cyl('white', .010, .03, 0, -.012, 0, n=12); m.tube('glass', [(0, -.02, 0), (.02, -.3, .03), (.10, -.7, .10), (.06, -1.0, .2), (.12, -1.25, .3)], .004, n=6); return m
+@model
+def toolchest():
+    m = Model('toolchest'); m.box('red', .72, .74, .46, 0, .49, 0, b=.012); m.box('black', .70, .04, .44, 0, .10, 0); [(m.cyl('rubber', .045, .03, x, .045, z, axis='x', n=22), m.box('ss', .05, .02, .06, x, .085, z)) for x in (-.3, .3) for z in (-.17, .17)]
+    for i, h in enumerate((.10, .10, .13, .16, .18)): y = .84 - sum((.10, .10, .13, .16, .18)[:i]) - h / 2 - .01; m.box('red', .66, h - .012, .02, 0, y, .238, b=.005); m.box('chrome', .56, .016, .018, 0, y + h * .28, .252, b=.004)
+    m.box('red', .72, .26, .40, 0, 1.0, -.02, b=.012); m.box('red', .72, .03, .40, 0, 1.14, -.02, b=.01); m.box('chrome', .06, .05, .02, 0, 1.09, .19, b=.004); m.tube('chrome', [(-.12, 1.16, -.02), (-.11, 1.20, -.02), (.11, 1.20, -.02), (.12, 1.16, -.02)], .008); m.tube('chrome', [(.36, .62, -.1), (.42, .64, -.1), (.42, .64, .1), (.36, .62, .1)], .010); return m
+
 if __name__ == '__main__':
     want = sys.argv[2:] or list(ALL); write(sys.argv[1], [ALL[n]() for n in want])

@@ -32,7 +32,7 @@ for (const j of jobs) {
       const raf = () => new Promise((r) => requestAnimationFrame(r)); for (let i = 0; i < 3; i++) await raf();
       const i = o.renderer.info.render; return { calls: i.calls, tris: i.triangles, vis: G.vis && G.vis.stats.join("/") };
     }, v);
-    const buf = await p.screenshot({ type: 'jpeg', quality: 82 }); shots.push([`${f}:${v}`, buf]); console.log(f, v, JSON.stringify(info));
+    const buf = await p.screenshot({ type: 'jpeg', quality: 82, timeout: 90000 }); shots.push([`${f}:${v}`, buf]); console.log(f, v, JSON.stringify(info));
   }
 }
 const cols = +opt('cols', shots.length > 1 ? 2 : 1), cw = +opt('cw', cols > 1 ? 800 : W);

@@ -76,6 +76,7 @@ const at = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry;
 // ---------- hospital wing ----------
 export function ivStand(mats, rng) {
   const m = M(mats), g = g0();
+  if (hasMachine('ivstand')) { g.add(machine(mats, 'ivstand')); const b = machine(mats, 'bag_drip'); g.add(at(b, 0.15, 1.75, 0, rng() * 6)); return g; }
   g.add(at(mesh(cyl(0.012, 0.012, 1.9, 6), m.chrome), 0, 0.95, 0));
   for (let i = 0; i < 5; i++) { const leg = mesh(box(0.32, 0.02, 0.03), m.chrome); leg.position.set(Math.cos(i * 1.257) * 0.15, 0.04, Math.sin(i * 1.257) * 0.15); leg.rotation.y = -i * 1.257; g.add(leg); }
   g.add(at(mesh(box(0.3, 0.012, 0.012), m.chrome, false), 0, 1.88, 0));
@@ -304,6 +305,10 @@ export function whiteboard(mats) {
 // a run of big pipe along a wall at head height; origin on the wall, along X
 export function pipeRun(mats, len, rng) {
   const m = M(mats), g = g0();
+  if (hasMachine('pipelen')) { // real mains: a flanged length every 1.2 m, a valve on some of them
+    const n = Math.max(1, Math.round(len / 1.2)), q = machine(mats, 'pipelen'); for (let i = 0; i < n; i++) { const c = i ? q.clone() : q; c.position.set((i + 0.5) * (len / n) - len / 2, 2.2, 0.25); c.scale.x = len / n / 1.2; g.add(c); }
+    if (rng() < 0.5) g.add(at(machine(mats, 'pipevalve'), ((((rng() * n) | 0) + 1) / n - 0.5) * len * 0.98, 2.2, 0.25)); return g;
+  }
   const p = mesh(cyl(0.2, 0.2, len, 10), m.pipe);
   p.rotation.z = Math.PI / 2;
   g.add(at(p, 0, 2.2, 0.25));

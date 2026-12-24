@@ -25,6 +25,7 @@ import * as UI from './ui.js';
 import { vhsTape, tvSet } from './tape.js';
 import { model } from './assets.js';
 import * as Farm from './farm.js';
+import { machine, hasMachine } from './machines.js';
 
 const SYMBOLS = [
   { name: 'CIRCLE', glyph: '●' },
@@ -119,7 +120,7 @@ class Fuses {
     const w = onWall(spot[0], spot[1], spot[2], 1.3);
     const box = new THREE.Group();
     const back = P.mesh(new THREE.BoxGeometry(0.7, 0.8, 0.12), mats.rust[1]);
-    box.add(back);
+    if (hasMachine('fusebox')) box.add(machine(mats, 'fusebox')); else box.add(back);
     this.sockets = [];
     for (let i = 0; i < n; i++) {
       const s = P.mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 8), new THREE.MeshBasicMaterial({ color: 0x0a0a0a }), false);
@@ -244,7 +245,7 @@ class Keypad {
     // keypad on the side you come from
     const [sx, sy] = d.side;
     this.pad = new THREE.Vector3(cx + sx * 0.12 + (d.ns ? 0.65 : 0), 1.35, cz + sy * 0.12 + (d.ns ? 0 : 0.65));
-    const padM = P.mesh(new THREE.BoxGeometry(0.2, 0.3, 0.05), mats.darkMetal, false);
+    const padM = hasMachine('keypad') ? new THREE.Group().add(machine(mats, 'keypad')) : P.mesh(new THREE.BoxGeometry(0.2, 0.3, 0.05), mats.darkMetal, false);
     padM.position.copy(this.pad);
     padM.rotation.y = Math.atan2(sx, sy);
     this.padLed = P.mesh(new THREE.SphereGeometry(0.015, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff2010, fog: false }), false);
@@ -349,14 +350,14 @@ class Scale {
     plate.position.y = 0.06;
     const post = P.mesh(new THREE.BoxGeometry(0.08, 1.3, 0.08), mats.darkMetal);
     post.position.set(0, 0.7, -0.4);
-    g.add(plate, post);
+    const real = hasMachine('scale'); if (real) g.add(machine(mats, 'scale')); else g.add(plate, post);
     this.dial = plainTex(256, 128, () => {});
     const face = plane(0.6, 0.3, new THREE.MeshBasicMaterial({ map: this.dial.tex, fog: false }));
     face.position.set(0, 1.45, -0.36);
     g.add(face);
     const housing = P.mesh(new THREE.BoxGeometry(0.66, 0.36, 0.06), mats.darkMetal, false);
     housing.position.set(0, 1.45, -0.4);
-    g.add(housing);
+    if (!real) g.add(housing);
     this.pile = new THREE.Group();
     this.pile.position.y = 0.14;
     g.add(this.pile);
@@ -508,7 +509,7 @@ class Valves {
       const sign = plainTex(64, 64, (g2) => { g2.fillStyle = '#cdbf9f'; g2.fillRect(0, 0, 64, 64); drawSymbol(g2, s.name, 32, 32, 20, '#7a0a06'); });
       const plaque = plane(0.22, 0.22, new THREE.MeshBasicMaterial({ map: sign.tex }));
       plaque.position.set(0, 0.42, -0.08);
-      g.add(pipe, wheel, plaque);
+      if (hasMachine('valvebody')) { wheel.clear(); wheel.add(machine(mats, 'valvewheel')); plaque.position.set(0.24, 0.3, -0.09); g.add(machine(mats, 'valvebody'), wheel, plaque); } else g.add(pipe, wheel, plaque);
       g.position.copy(w.pos);
       g.rotation.y = w.yaw;
       add(g);
@@ -605,14 +606,14 @@ class Breakers {
       const spot = B.takeWall(([, , , r]) => r === ri) || B.takeWall();
       const w = onWall(spot[0], spot[1], spot[2], 1.3);
       const g = new THREE.Group();
-      g.add(P.mesh(new THREE.BoxGeometry(0.6, 0.9, 0.15), mats.rust[0]));
+      const real = hasMachine('breakerbox'); if (real) g.add(machine(mats, 'breakerbox')); else g.add(P.mesh(new THREE.BoxGeometry(0.6, 0.9, 0.15), mats.rust[0]));
       const lever = new THREE.Group();
       lever.position.set(0, 0, 0.1);
       const arm = P.mesh(new THREE.BoxGeometry(0.06, 0.45, 0.06), mats.darkMetal, false);
       arm.position.y = 0.2;
       const knob = P.mesh(new THREE.BoxGeometry(0.22, 0.07, 0.07), new THREE.MeshPhongMaterial({ color: 0x8a0a06 }), false);
       knob.position.y = 0.42;
-      lever.add(arm, knob);
+      if (real) lever.add(machine(mats, 'breakerlever')); else lever.add(arm, knob);
       lever.rotation.z = 0.5;
       const lamp = P.mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2010, fog: false }), false);
       lamp.position.set(0.22, 0.36, 0.08);
@@ -775,7 +776,7 @@ class Drawers {
   update(dt) {
     for (const b of this.banks) for (const d of b.drawers) {
       d.open += (d.target - d.open) * Math.min(1, dt * (d.target ? 5 : 14));
-      d.grp.position.z = d.open;
+      d.grp.position.z = d.open; if (d.grp.userData.inner) d.grp.userData.inner.visible = d.open > 0.004;
     }
   }
   goals() {
@@ -795,7 +796,7 @@ class Drawers {
   load(s) {
     this.known = s.known;
     s.tried.forEach((row, bi) => row.forEach((t, di) => { const d = this.banks[bi] && this.banks[bi].drawers[di]; if (d) d.tried = t; }));
-    s.found.forEach((f, i) => { const a = this.answers[i]; if (f && a) { a.found = true; a.d.target = a.d.open = 1.35; a.d.grp.position.z = 1.35; } });
+    s.found.forEach((f, i) => { const a = this.answers[i]; if (f && a) { a.found = true; a.d.target = a.d.open = 1.35; a.d.grp.position.z = 1.35; if (a.d.grp.userData.inner) a.d.grp.userData.inner.visible = true; } });
   }
 }
 

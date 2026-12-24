@@ -9,44 +9,48 @@ import { surfTex } from './surf.js';
 const HEAD = `
 uniform sampler2D hA, hB, hRC, hPN, hRN; uniform vec3 hTint; uniform vec4 hK; uniform vec4 hK2;
 varying vec3 vHP; varying vec3 vHN; varying vec3 vHC; varying float vHY;
-vec4 h2(sampler2D t, vec3 p, vec3 w){ return texture2D(t, p.zy) * w.x + texture2D(t, p.xz) * w.y + texture2D(t, p.xy) * w.z; }
-vec3 hW(vec3 n){ vec3 w = pow(abs(n), vec3(8.0)); return w / (w.x + w.y + w.z); }
-float hRough, hMetal, hOcc; vec3 hCol; vec2 hBump; vec3 hWt;`;
+// one read along the way the face looks, not three blended: where two ways meet the choice is dithered, so nothing shows
+vec2 hUV, hGX, hGY; vec3 hAX, hAY;
+void hPick(vec3 n){ vec3 a = abs(n); float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5; a.x += d * 0.22; a.z -= d * 0.22; 
+  if (a.y > a.x && a.y > a.z) { hAX = vec3(1.0, 0.0, 0.0); hAY = vec3(0.0, 0.0, 1.0); } else if (a.x > a.z) { hAX = vec3(0.0, 0.0, 1.0); hAY = vec3(0.0, 1.0, 0.0); } else { hAX = vec3(1.0, 0.0, 0.0); hAY = vec3(0.0, 1.0, 0.0); }
+  hUV = vec2(dot(vHP, hAX), dot(vHP, hAY)); vec3 gx = dFdx(vHP), gy = dFdy(vHP); hGX = vec2(dot(gx, hAX), dot(gx, hAY)); hGY = vec2(dot(gy, hAX), dot(gy, hAY)); }
+vec4 h2(sampler2D t, float k, float o){ return textureGrad(t, hUV * k + o, hGX * k, hGY * k); }
+float hRough, hMetal, hOcc; vec3 hCol; vec2 hBump;`;
 const LAYERS = `
-{ vec3 p = vHP * 0.9, w = hW(vHN); hWt = w; vec4 a = h2(hA, p, w), b = h2(hB, p * 1.3 + 0.31, w); float big = h2(hB, p * 0.23 + 0.7, w).b, fine = a.b;
+{ hPick(vHN); vec4 a = h2(hA, 0.9, 0.0), b = h2(hB, 1.17, 0.31); float big = h2(hB, 0.21, 0.7).b, fine = a.b;
   float edge = vHC.r, shut = vHC.g, low = smoothstep(0.55, 0.0, vHY);
   float wear = hK.x, rusty = hK.y, dirt = hK.z, gore = hK.w, metalBase = hK2.x, roughBase = hK2.y, detail = hK2.z, under = hK2.w;
-  vec3 col = hTint * (1.0 + (mix(a.r, b.r, metalBase) - 0.5) * detail); float ro = roughBase + (mix(a.g, b.g, metalBase) - 0.45) * mix(0.45, 0.62, metalBase), me = metalBase; vec3 rust = h2(hRC, p * 1.1, w).rgb;
+  vec3 col = hTint * (1.0 + (mix(a.r, b.r, metalBase) - 0.5) * detail); float ro = roughBase + (mix(a.g, b.g, metalBase) - 0.45) * mix(0.45, 0.62, metalBase), me = metalBase; vec3 rust = h2(hRC, 1.0, 0.0).rgb;
   float worn = edge * 0.52 + shut * 0.10 + low * 0.10 + (big - 0.5) * 0.30 + fine * 0.62, cut = 1.12 - wear * 0.36; // 1: gone; the pattern is a real sheet's
   float chip = smoothstep(cut, cut + 0.035, worn), halo = smoothstep(cut - 0.13, cut, worn) * (1.0 - chip), bare = smoothstep(cut + 0.05, cut + 0.12, worn) * edge; 
   if (metalBase < 0.5) { col = mix(col, col * mix(vec3(0.62, 0.45, 0.34), vec3(1.0), 0.25), halo * under); vec3 un = mix(rust, vec3(0.34, 0.33, 0.32), bare * (1.0 - rusty)); col = mix(col, mix(hTint * 0.32, un, under), chip); ro = mix(ro, mix(0.86, 0.42, bare * (1.0 - rusty)), chip * under); me = mix(me, bare * (1.0 - rusty) * 0.85, chip * under); }
   else { float r = smoothstep(1.02 - rusty * 0.72, 1.12 - rusty * 0.72, fine * 0.6 + shut * 0.45 + low * 0.18 + (big - 0.5) * 0.7); col = mix(col, rust, r); ro = mix(ro, 0.88, r); me = mix(me, 0.05, r); col *= 1.0 + edge * 0.22 * (1.0 - r); ro -= edge * 0.1 * (1.0 - r); chip = r; }
   float up = max(vHN.y, 0.0), g = smoothstep(0.30, 1.0, shut * 0.95 + low * 0.45 + up * 0.10 + b.b * 0.26 + (big - 0.5) * 0.34) * dirt; vec3 mud = vec3(0.034, 0.026, 0.018) * (0.7 + b.b); col = mix(col * mix(vec3(1.0), vec3(0.72, 0.66, 0.56), min(1.0, g * 2.2)), mud, g * 0.86); ro = mix(ro + g * 0.18, 0.80, g); me *= 1.0 - g * 0.8;
   float G = hK.w + vHC.b; if (G > 0.001) { // blood: thrown, then run: soft pools of it with a thin stained edge, and long drips below
-    float bn = texture2D(hB, vec2((vHP.x + vHP.z) * 0.52 + 0.2, vHP.y * 0.41)).b, bn2 = h2(hB, p * 0.9 + 0.11, w).b, run = texture2D(hB, vec2((vHP.x + vHP.z) * 3.1, vHP.y * 0.10 + 0.13)).b, k = bn * 0.50 + bn2 * 0.28 + mix(run, 0.6, up) * 0.34, t = 1.06 - G * 0.62;
+    float bn = texture2D(hB, vec2((vHP.x + vHP.z) * 0.52 + 0.2, vHP.y * 0.41)).b, bn2 = h2(hB, 0.81, 0.11).b, run = texture2D(hB, vec2((vHP.x + vHP.z) * 3.1, vHP.y * 0.10 + 0.13)).b, k = bn * 0.50 + bn2 * 0.28 + mix(run, 0.6, up) * 0.34, t = 1.06 - G * 0.62;
     float film = smoothstep(t - 0.10, t + 0.02, k), thick = smoothstep(t, t + 0.16, k); vec3 stain = col * vec3(0.42, 0.075, 0.06) + vec3(0.02, 0.001, 0.001), deep = mix(vec3(0.115, 0.006, 0.005), vec3(0.035, 0.002, 0.002), thick);
     col = mix(col, mix(stain, deep, smoothstep(0.15, 0.7, film)), film * 0.94); ro = mix(ro, mix(0.55, 0.24 + 0.25 * b.b, thick), film); me *= 1.0 - film; chip *= 1.0 - film; }
-  hCol = col; hRough = clamp(ro, 0.06, 1.0); hMetal = clamp(me, 0.0, 1.0); hOcc = 1.0 - shut * 0.8;
-  vec4 pn = h2(hPN, p, w), rn = h2(hRN, p * 1.1, w); hBump = mix(mix(pn.rg - 0.5, vec2(pn.b - 0.5), metalBase * 0.8) * mix(0.55, 0.8, metalBase), (rn.rg - 0.5) * 1.5, chip) + vec2(dFdx(chip), dFdy(chip)) * 0.0;
+  hCol = col; hRough = clamp(ro, 0.06, 1.0); hMetal = clamp(me, 0.0, 1.0) * 0.84; /* some dirt in the metal: it never goes quite black in the dark */ hOcc = 1.0 - shut * 0.8;
+  vec4 pn = h2(hPN, 0.9, 0.0), rn = chip > 0.01 ? h2(hRN, 1.0, 0.0) : vec4(0.5); hBump = mix(mix(pn.rg - 0.5, vec2(pn.b - 0.5), metalBase * 0.8) * mix(0.55, 0.8, metalBase), (rn.rg - 0.5) * 1.5, chip);
 }`;
 let shared = null;
-const maps = () => (shared ||= { hA: { value: surfTex('hard_a') }, hB: { value: surfTex('hard_b') }, hRC: { value: surfTex('hard_rc') }, hPN: { value: surfTex('hard_pn') }, hRN: { value: surfTex('hard_rn') } });
+const low = (n) => { const t = surfTex(n); t.anisotropy = 4; return t; };
+const maps = () => (shared ||= { hA: { value: low('hard_a') }, hB: { value: low('hard_b') }, hRC: { value: low('hard_rc') }, hPN: { value: low('hard_pn') }, hRN: { value: low('hard_rn') } });
 // kind: what it is made of. o: { color, wear, rust, dirt, gore, rough }
 const KIND = { // metal, roughness, detail, what's under the finish (1: steel that rusts; 0: more of the same), and the usual wear, rust, dirt
   paint: [0, 0.46, 1.1, 1, 1.0, 0.75, 0.8], enamel: [0, 0.16, 0.5, 1, 0.55, 0.9, 0.7], steel: [1, 0.30, 0.5, 1, 0.6, 0.12, 0.75], iron: [1, 0.52, 0.9, 1, 0.8, 0.45, 0.85], galv: [1, 0.44, 0.9, 1, 0.8, 0.3, 0.8], brass: [1, 0.30, 0.8, 1, 0.5, 0.05, 0.9], plastic: [0, 0.42, 0.35, 0, 0.5, 0, 0.8], rubber: [0, 0.78, 0.6, 0, 0.6, 0, 0.7], wood: [0, 0.62, 1.4, 0, 0.9, 0, 0.9],
 };
 export function finish(kind, color, o = {}) {
   return THREE.ownRandom(() => {
-    const [metal, rough, detail, under, wear, rust, dirt] = KIND[kind], m = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 1, envMapIntensity: metal ? 1.15 : 0.9, side: o.side ?? THREE.FrontSide });
+    const [metal, rough, detail, under, wear, rust, dirt] = KIND[kind], m = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 1, envMapIntensity: metal ? 2.1 : 1.0, side: o.side ?? THREE.FrontSide });
     const u = { hTint: { value: m.color }, hK: { value: new THREE.Vector4(o.wear ?? wear, o.rust ?? rust, o.dirt ?? dirt, THREE.gore && THREE.gore.less ? 0 : o.gore ?? 0) }, hK2: { value: new THREE.Vector4(metal, o.rough ?? rough, detail, under) } };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, maps(), u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color;\nvarying vec3 vHP; varying vec3 vHN; varying vec3 vHC; varying float vHY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz)); vHN = normal; vHC = color; vHY = (modelMatrix * vec4(position, 1.0)).y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <map_fragment>', LAYERS + '\ndiffuseColor.rgb = hCol;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = hRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = hMetal;')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), d0 = dFdx(vHP), d1 = dFdy(vHP); // the two ways the scan runs across this face, in view space
-  vec3 nl = normalize(vHN), ax = hWt.x > hWt.y && hWt.x > hWt.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), ay = hWt.y > hWt.x && hWt.y > hWt.z ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-  vec3 r1 = cross(q1, normal), r2 = cross(normal, q0); float det = dot(q0, r1), sg = sign(det); vec2 uv0 = vec2(dot(d0, ax), dot(d0, ay)), uv1 = vec2(dot(d1, ax), dot(d1, ay));
+{ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); // the two ways the scan runs across this face, in view space
+  vec3 r1 = cross(q1, normal), r2 = cross(normal, q0); float det = dot(q0, r1), sg = sign(det); vec2 uv0 = hGX, uv1 = hGY;
   vec3 T = r1 * uv0.x + r2 * uv1.x, B = r1 * uv0.y + r2 * uv1.y; float im = max(dot(T, T), dot(B, B)); if (im > 0.0) { float k = sg * inversesqrt(im); normal = normalize(normal + (T * hBump.x + B * hBump.y) * k * 1.4); } }`)
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= hOcc; reflectedLight.indirectSpecular *= hOcc;');
     };

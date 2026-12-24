@@ -394,7 +394,7 @@ function loadFloor(depth, seed) {
   scene.fog.density = REMASTER ? 0.056 + D.fogBoost * 0.7 + Math.min(depth, 10) * 0.0022 : 0.085 + D.fogBoost + Math.min(depth, 10) * 0.003;
   // the hiring office is just an office: lit, clean, nothing wrong with it yet. The torch can stay off.
   G.officeLight ||= scene.add(new THREE.HemisphereLight(0xfff2dc, 0x5a5044, 0)) && scene.children[scene.children.length - 1];
-  G.officeLight.intensity = D.intro ? (REMASTER ? 1.3 : 3.2) : D.hall ? 2.2 : REMASTER ? 0.42 : 0; // (the remaster: never quite black. You can make out where the walls are; not what's by them)
+  G.officeLight.intensity = D.intro ? (REMASTER ? 1.3 : 3.2) : D.hall ? 2.2 : REMASTER ? 0.42 * (D.bright || 1) : 0; // (the remaster: never quite black. You can make out where the walls are; not what's by them)
   // (the factory floor: a faint fill, so the size of the place reads past the torch)
   G.officeLight.color.setHex(D.hall ? 0xb8c2cc : 0xfff2dc); G.officeLight.groundColor.setHex(D.hall ? 0x2a2a28 : 0x5a5044);
   if (REMASTER && !D.hall && !D.intro) { G.officeLight.color.setHex(G.info.lamp).lerp(_c1.setHex(0x5a6a80), 0.6); G.officeLight.groundColor.setHex(0x1c1a18); }
@@ -566,6 +566,7 @@ function startRun(mode = 'story', fresh = false, diff = null, opts = {}) {
   let snap = opts.resume || null;
   // B10 was rebuilt (a bigger floor, a chain of jobs): a save from the old one starts the new one from the lift
   if (snap && snap.mode === 'story' && snap.depth === STORY_FLOORS && snap.b10 !== 6) snap = null;
+  if (snap && snap.v !== 2) snap = null; // (floors are laid out differently since the machines were remodelled: that floor starts over)
   if (snap && snap.mode === 'story' && snap.depth === 6 && snap.b10 !== 6) snap = null; // (B6 was the offices)
   if (snap) { G.diff = snap.diff; G.runTime = snap.runTime; G.runTags = snap.runTags; }
   else save.snap = null;
@@ -1030,7 +1031,7 @@ function snapshot0() {
   if (!G.B || G.mode === 'hunt' || !['play', 'paused'].includes(G.state) || ['closing', 'sealed'].includes(G.lift.phase)) return null;
   const B = G.B;
   return {
-    v: 1, b10: 6, mode: G.mode, diff: G.diff, depth: G.depth, seed: G.floorSeed, at: Date.now(),
+    v: 2, b10: 6, mode: G.mode, diff: G.diff, depth: G.depth, seed: G.floorSeed, at: Date.now(),
     runTime: G.runTime, runTags: G.runTags, floorTime: G.floorTime,
     p: { x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, tags: player.tags, battery: player.battery, stamina: player.stamina,
       adrenaline: player.adrenaline, light: player.lightOn, crouch: player.crouch, locker: player.hidden ? B.lockers.indexOf(player.hidden) : -1 },
@@ -1608,7 +1609,7 @@ function updateLamps(t) {
     }
     if (!l) { light.intensity = 0; return; }
     light.position.copy(l.pos);
-    light.intensity = l.on * (l.state === 'lift' ? 6 : l.state === 'oil' ? 9 : REMASTER ? 17 : 13);
+    light.intensity = l.on * (l.state === 'lift' ? 6 : l.state === 'oil' ? 9 : REMASTER ? 17 * (G.D.bright || 1) : 13);
     if (l.on > 0.5 && Math.hypot(l.pos.x - pp.x, l.pos.z - pp.z) < 3) player.lit = true;
   });
 }
