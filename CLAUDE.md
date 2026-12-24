@@ -10,7 +10,7 @@ floor, cut brass ID tags out of the dead, feed them to the lift, and avoid the F
 - Short messages, often with screenshots; tests on Windows, a Mac and an Android phone. Fix each report literally,
   verify it, and say plainly what was and wasn't checked.
 - **Low token use**: few screenshots, short tests, no long explanations.
-- **Commit after every change and push** (`git push origin main`).
+- **Commit after every change and push** (`git push maker main:game`, see below).
 - **Send builds after updates**: Windows portable exe (main deliverable), APK, `dist/offalr.html`.
   The exe is ~86 MB; if a chat won't hand it over, also send it zipped.
 - Cares about: things looking real, no clipping, readable darkness, cutscenes that show what they should, no
@@ -77,6 +77,29 @@ node tools/regress-offalr.mjs             # regression, needs the dev server; mu
 - Fog must be solid before the far plane. Camera near ≥ 0.1. No large planes a few cm apart.
 - Shader stalls: new things shown mid-play/mid-film must be warmed (`compileSoon`, `Cutscene.warm`, parked
   objects). Death films are built at floor load (`prepDeathFilm`), keepsakes preloaded (`viewer.preload`).
+
+## Dec 2026 overhaul (read before touching art, rendering or the Foreman)
+- **Owner's calls**: AAA look, 150 fps on an RTX 4070 laptop; the setting is a **factory everywhere** (no house); **near-zero lore**:
+  nobody from OFFAL 0 is named or explained, only things you could walk past; the Foreman looks like the original (stitched pale face).
+  He'll swap sounds for human-made ones later. Steam: AI art/sound/text must be disclosed (see `offalr/assets/CREDITS.md`); don't
+  help word that away.
+- **GitHub**: push to `froodyofficial-maker/Offal`, branch **`game`** (remote `maker`: `git push maker main:game`). Its `main` is the
+  owner's website: never touch it. `origin` (dreadlineofficial/offal) refuses pushes.
+- **Art pipeline** `tools/art/` (Blender `bpy` + numpy; MakeHuman checkout in env `MH`; Poly Haven scans): `foreman.py man.py mother.py
+  shift.py gore.py carcass.py` → `assets/art/*.glb+webp` (skinned, `_lo` copies); `surf.py blood.py apron.py finish.py` → `assets/surf`;
+  `hs.py`+`machines.py` (hard-surface kit) → `machines.glb` via `merge.py`; `light.py` → `models/_light.glb`.
+- **hard.js**: one shader for metal/paint/enamel/plastic/rubber/wood: `finish(kind, colour, {wear,rust,dirt,gore,rough})`. No UVs; wear/shade
+  per vertex in `color`. `machines.js`: `machine(mats, name, {fromFinish: toFinish})`, `hasMachine`. The baker welds every finish in a
+  block into one draw (`weldedHard`: settings go on the vertices).
+- **LOD**: `LOWER` (lower.js) maps a geometry to its light copy; bake.js welds both; `vis.js` swaps by distance and hides what no ray from
+  your eye reaches (B10: swap only). Geometry must be plain (not interleaved) or the baker skips it.
+- **dress.js** hangs fittings on walls nobody claimed (`B.freeWalls()`), own dice.
+- **Play Dead** (`dead.js`, X by a body): he inspects, leans in, sometimes hooks you (hold SPACE), may drag you off. Any mouse movement counts.
+  **The shift** (`workers.js`, `G.crew`): dead workers; calm until torch in the face / running / cutting tags near them; then one screams
+  (calls him) and clings: mash E. Walking slowly among them with the torch off hides you from him. **Shard** (`shard.js`, V): his eyes.
+  **B6 = the canteen**, the cook (`mother.js`) hunts by ear: H hums back. `mic.js`: optional microphone, off by default.
+- Tools: `tools/look.mjs` (gameplay shots), `view.mjs` (objects), `films.mjs` (film sheets), `check-comments.mjs` (a `//` that swallows code:
+  run it, it has happened three times), `regress-offalr.mjs --part=1/2 --only=name`. Run at most two headless browsers at once.
 
 ## Current state (Nov 2026, v1.0.0)
 Done recently:
