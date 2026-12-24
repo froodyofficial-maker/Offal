@@ -11,7 +11,7 @@ export class Shard {
   who() { const p = this.G.player.pos; return this.G.hunters.slice().sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0]; }
   update(dt, held, aspect) {
     const G = this.G, pl = G.player, h = this.who(); this.cool -= dt;
-    const want = held && G.inv.shard && h && h.state !== 'grab' && this.cool <= 0 && !G.frozen && !(G.busy && G.busy.now); this.k += ((want ? 1 : 0) - this.k) * Math.min(1, dt * 7); if (held && G.inv.shard && !h && this.cool <= 0) { G.say('Nothing looks back.', 2); this.cool = 3; }
+    const want = held && G.inv.shard && h && h.state !== 'grab' && this.cool <= 0 && !G.frozen && !G.player.lying; this.k += ((want ? 1 : 0) - this.k) * Math.min(1, dt * 7); if (held && G.inv.shard && !h && this.cool <= 0) { G.say('Nothing looks back.', 2); this.cool = 3; }
     if (want && !this.on) { this.on = true; G.audio.whisper(pl.pos); G.audio.setMuffle(true); } else if (!want && this.on) this.off();
     this.heat = Math.max(0, this.heat + (this.on ? dt / 7.5 : -dt / 12)); if (this.on && this.heat >= 1) { this.off(); this.cool = 18; G.scare = 1; G.flash = 0.35; G.audio.stinger(); G.say('He felt that.', 2.6); h.hear({ pos: pl.pos.clone(), radius: 9999, loud: true, rush: true }); }
     if (!this.on) return null; const c = this.cam; c.aspect = aspect; h.obj.updateMatrixWorld(true); const e = h.body.head; e.getWorldPosition(c.position); const y = h.yaw + Math.sin(performance.now() / 900) * 0.06; c.position.x += Math.sin(y) * 0.26; c.position.z += Math.cos(y) * 0.26; c.position.y = Math.max(1.5, c.position.y); c.rotation.set(-0.1 + Math.sin(performance.now() / 1300) * 0.03, y + Math.PI, Math.sin(performance.now() / 1700) * 0.07, 'YXZ'); c.fov = 88 - this.k * 6; c.updateProjectionMatrix(); c.updateMatrixWorld(true);

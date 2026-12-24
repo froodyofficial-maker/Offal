@@ -3,12 +3,12 @@ import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 480, height: 300 } });
 const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push('console: ' + m.text()));
-await p.goto('http://localhost:8090/offalr/'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(600); await p.click('#warn');
+await p.goto('http://localhost:8090/offalr/'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForFunction(() => window.__offal, null, { timeout: 90000 }); await p.click('#warn');
 // --part=1/4: every fourth check, so four of these can run side by side
-const [part, parts] = ((process.argv.find((a) => a.startsWith('--part=')) || '--part=1/1').slice(7)).split('/').map(Number); let nth = 0;
+const [part, parts] = ((process.argv.find((a) => a.startsWith('--part=')) || '--part=1/1').slice(7)).split('/').map(Number); let nth = 0; const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
 const res = [];
 const check = async (name, fn, arg) => {
-  if (nth++ % parts !== part - 1) return;
+  if (only && !name.includes(only)) return; if (nth++ % parts !== part - 1) return;
   const n = errs.length;
   let r;
   try { r = await p.evaluate(fn, arg); } catch (e) { r = { ok: false, why: e.message.split('\n')[0] }; }
@@ -51,7 +51,7 @@ for (const id of ['rope', 'exit', 'grinder', 'fan', 'eaten', 'rack', 'torn', 'mi
   await check(`cutscene ${id}`, new Function('id', `const o = window.__offal; if (o.G.replay) { o.G.replay.dispose(); o.G.replay = null; } o.G.state = 'menu'; o.startReplay(id); const cs = o.G.replay; let k = 0, done = false;
     while (!done && k++ < 1200) done = cs.update(1 / 30); const t = cs.t; cs.dispose(); o.G.replay = null; o.G.state = 'menu'; return { ok: done, info: t.toFixed(1) + 's' };`), id);
 }
-// ---- the farmhouse, the work stations, the shard ----
+// ---- the canteen, playing dead ----
 await check('B6: Mother hears you move when she listens, and only then', new Function(`const enter = ${enter}; enter('story', 6); const o = window.__offal, G = o.G, h = G.hunters[0]; if (!h || !h.mother) return { ok: false, why: 'no Mother' }; G.dev = null; G.lockerScare = false;
   const pl = o.player, r = G.L.rooms[1]; const put = () => { pl.pos.set((r.cx + 0.5) * 2, 0, (r.cy + 0.5) * 2); h.pos.copy(pl.pos); h.pos.x += 7; };
   put(); h.setState('patrol'); h.until = 99; pl.moving = true; h.update(1 / 30, 0); const deaf = h.state === 'patrol';
@@ -59,11 +59,18 @@ await check('B6: Mother hears you move when she listens, and only then', new Fun
   h.setState('patrol'); h.setState('listen'); h.moved = 0; h.given = 0; h.need = 4; G.humKey = true; for (let i = 0; i < 60 && h.state === 'listen'; i++) h.update(1 / 30, i / 30); const hummed = h.state === 'patrol'; G.humKey = false;
   put(); h.setState('listen'); h.moved = 0; h.given = 0; h.need = 4; pl.moving = true; for (let i = 0; i < 60 && h.state === 'listen'; i++) h.update(1 / 30, i / 30); const heard = h.state === 'chase'; pl.moving = false;
   return { ok: deaf && still && hummed && heard, info: [deaf, still, hummed, heard].join() };`));
-await check('Look Busy: six good cuts and he moves on; two misses and he has you', new Function(`const enter = ${enter}; enter('story', 3); const o = window.__offal, G = o.G, b = G.busy, h = G.hunters[0]; if (!b.list.length) return { ok: false, why: 'no stations' }; G.dev = null; const none = () => false, no = new Set();
-  const go = (s) => { h.setState('patrol'); h.busyCalm = 0; b.start(s); b.now.t = 1; h.pos.copy(s.back); h.setState('chase'); h.update(1 / 30, 0); return b.now.boss === h; };
-  const s = b.list[0], came = go(s); let k = 0; while (b.now && k++ < 3000) { b.update(1 / 60, none, no); if (b.now && Math.abs(b.now.k - b.now.zone) < 0.02) b.chop(true); if (b.now) h.update(1 / 60, k / 60); } const fooled = s.used && h.state === 'patrol' && G.state === 'play';
-  const s2 = b.list[1] || Object.assign(s, { used: false }); go(s2); k = 0; while (b.now && k++ < 3000) { b.update(1 / 60, none, no); if (b.now && Math.abs(b.now.k - b.now.zone) > 0.3) b.chop(true); }
-  const caught = G.state !== 'play'; G.state = 'menu'; return { ok: came && fooled && caught, info: [came, fooled, caught].join() + ' stations ' + b.list.length };`));
+await check('Play Dead: still = believed, a twitch = caught, dragged = moved, seen = no use', new Function(`const enter = ${enter}; enter('story', 5); const o = window.__offal, G = o.G, d = G.dead, h = G.hunters[0], pl = o.player; G.dev = null; const K = new Set(), none = () => false;
+  const lie = () => { const c = G.B.corpses[0]; pl.pos.set(c.pos.x + 0.9, 0, c.pos.z); d.start(c); h.setState('search'); h.awareness = 0; h.deadCalm = 0; h.pos.copy(pl.pos); h.pos.x += 3; h.path = null; };
+  const run = (f, n = 6000) => { let k = 0; while (k++ < n && G.state === 'play' && d.now && !f()) { d.update(1 / 30, none, K); if (d.now) h.update(1 / 30, k / 30); } };
+  lie(); const at = pl.pos.clone(); run(() => { d.now.force = true; if (d.now.phase === 'hook') K.add('Space'); else K.clear(); return d.now.phase === 'wait' && d.now.t < 1 && h.state === 'patrol'; }); const believed = G.state === 'play' && h.state === 'patrol' && !!d.now, moved = pl.pos.distanceTo(at); d.up(true);
+  lie(); d.uses = 1; pl.lying.seen = true; const sawIt = d.brain(h, 1 / 30, 0, () => {}) === false && h.canSee !== undefined; d.up(true); K.clear();
+  lie(); run(() => d.now.phase === 'lean'); d.look(900, 0); run(() => false, 30); const caught = G.state !== 'play'; G.state = 'menu'; pl.lying = null; d.now = null;
+  return { ok: believed && sawIt && caught && moved > 5, info: [believed, sawIt, caught, moved.toFixed(1)].join() };`));
+await check('The shift: left alone they do nothing; upset, one comes, holds on, and can be shoved off or kill you', new Function(`const enter = ${enter}; enter('story', 3); const o = window.__offal, G = o.G, S = G.crew, w = S.list[0], pl = o.player; if (!w) return { ok: false, why: 'nobody' }; G.dev = null; G.lockerScare = false; for (const h of G.hunters) h.pos.set(-60, 0, -60);
+  const r = G.L.rooms.slice(1).sort((a, b) => b.w * b.h - a.w * a.h)[0], put = (d) => { pl.pos.set((r.cx + 0.5) * 2, 0, (r.cy + 0.5) * 2); w.pos.copy(pl.pos); w.pos.x += d; w.a = 0; w.setState('work', 99); }; S.list = [w]; w.hot = false; const no = () => false, yes = (k) => k === 'KeyE';
+  put(3); pl.lightOn = false; pl.vel.set(0, 0, 0); for (let i = 0; i < 150; i++) S.update(1 / 30, i / 30, no); const calm = w.state === 'work' && w.a < 0.1;
+  put(3); S.upset(pl.pos, 9, 1.2); let k = 0; while (w.state !== 'cling' && k++ < 200) S.update(1 / 30, k / 30, no); const came = w.state === 'cling'; const hp0 = pl.hp; for (let i = 0; i < 30; i++) S.update(1 / 30, i / 30, no); const hurts = pl.hp < hp0 && pl.hp > 60; for (let i = 0; i < 6; i++) S.update(1 / 30, i / 30, yes); const off = w.state === 'down';
+  put(3); S.upset(pl.pos, 9, 1.2); k = 0; while (G.state === 'play' && k++ < 900) S.update(1 / 30, k / 30, no); const kills = G.state !== 'play', secs = (k / 30).toFixed(1); G.state = 'menu'; return { ok: calm && came && hurts && off && kills, info: [calm, came, hurts, off, kills].join() + ' killed in ' + secs + 's' };`));
 // (Play as the Foreman is gone from the game)
 await check('B10: jobs unlock one after another', new Function(`const enter = ${enter}; enter('story', 10); const o = window.__offal, pz = o.G.puzzles;
   const order = pz.list.map((x) => x.kind).join(','), br = pz.get('breakers');

@@ -157,6 +157,7 @@ export class Hunter {
   }
 
   canSee() {
+    if (this.w.player.lying && !this.w.player.lying.seen) return false; // (he sees a body. There are a lot of bodies)
     const pl = this.w.player;
     if (this.w.dev && this.w.dev.ghost) return false; // dev mode: you're not there
     if (pl.hidden || pl.inLift && this.w.liftSealed || pl.inCrawl || this.state === 'stunned') return false;
@@ -239,7 +240,7 @@ export class Hunter {
 
   update(dt, t) {
     const w = this.w, pl = w.player, L = w.L;
-    if (w.busy && w.busy.brain(this, dt, t, poseForeman)) return; // (you're working. He's watching: busy.js)
+    if (w.dead && w.dead.brain(this, dt, t, poseForeman)) return; // (you're down among them, and he's come to look: dead.js)
     this.stateT += dt;
     this.pathT += dt;
     this.sinceContact += dt;
@@ -263,13 +264,13 @@ export class Hunter {
     this.avoidT = Math.max(0, (this.avoidT || 0) - dt);
 
     // touching him is the end: walk into him (even while he's wandering and hasn't noticed you) and he has you
-    if (dP < 0.95 && !pl.hidden && !pl.inCrawl && this.state !== 'stunned' && this.state !== 'grab' && !(w.dev && w.dev.ghost)) { w.onHit(this); return; }
+    if (dP < 0.95 && !pl.hidden && !pl.inCrawl && !(pl.lying && !pl.lying.seen) && this.state !== 'stunned' && this.state !== 'grab' && !(w.dev && w.dev.ghost)) { w.onHit(this); return; }
 
     // perception
     const sees = this.state !== 'grab' && this.canSee();
     this.seesPlayer = sees;
     if (sees) {
-      this.awareness = Math.min(1.2, this.awareness + dt * (1.2 + 7 / (dP + 0.6)) * (pl.lightOn ? 1.4 : 1));
+      this.awareness = Math.min(1.2, this.awareness + dt * (1.2 + 7 / (dP + 0.6)) * (pl.lightOn ? 1.4 : 1) * (this.state !== 'chase' && dP > 2.2 && w.crew && w.crew.hides() ? 0.12 : 1)); // (walking among the others, in the dark)
       this.lastSeen = pl.pos.clone();
       this.lastVel = pl.vel.clone();
       this.lostT = 0;

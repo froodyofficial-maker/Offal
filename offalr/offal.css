@@ -455,3 +455,6 @@ body.pad .keys:not(.pad-keys) { display: none; }
 .tape-bar button:hover, .tape-bar button.pad-focus { color: #fff; border-color: #c22; }
 #tape:fullscreen .tape-bar { position: fixed; bottom: 14px; opacity: 0.35; }
 #tape:fullscreen .tape-bar:hover { opacity: 1; }
+
+/* down among the dead: nothing on the screen but what you can see */
+#hud.lying #hotbar, #hud.lying .hud-br, #hud.lying #stamina, #hud.lying #compass, #hud.lying #dot, #hud.lying #objective { opacity: 0 !important; transition: opacity .4s; }

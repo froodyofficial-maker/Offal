@@ -78,6 +78,7 @@ export class Player {
   look(dx, dy) {
     // Chrome sometimes reports one huge jump under pointer lock; drop those instead of snapping the view
     if (Math.abs(dx) > 250 || Math.abs(dy) > 250) return;
+    if (this.lying) { if (this.onLie) this.onLie(dx, dy); return; }
     const k = 0.0014 * this.sens;
     this.yaw -= dx * k;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * k * (this.invertY ? -1 : 1)));
@@ -126,6 +127,8 @@ export class Player {
       if (this.flickerT < 0) this.flickerT = Math.random() * (this.battery / 10 + 0.2);
       if (this.flickerT < 0.08) ti *= Math.random() * 0.3;
     }
+    if (this.lying) ti *= this.lying.dim || 0.5; // (rolled out of your hand, shining along the floor)
+    this.glow.intensity = 0.9 + (this.lying && this.lying.near ? 1.7 : 0);
     if (w.torchKill > 0) ti *= Math.random() < 0.5 ? 0 : 0.2;
     this.torch.intensity = ti * this.torchGain; // the remaster lights the world in physical units, so its torch is dimmer on paper
 
@@ -229,6 +232,11 @@ export class Player {
       cam.position.set(h.pos.x - h.facing.x * 0.05, 1.55, h.pos.z - h.facing.z * 0.05);
     } else {
       cam.position.set(this.pos.x, this.eyeY + groundAt(w.L, this.pos.x, this.pos.z) + Math.sin(this.bob * 2) * 0.03 * bob * Math.min(1, v / 2.6), this.pos.z);
+    }
+    if (this.lying) { // down on the floor among them: your cheek in it, the room on its side
+      const l = this.lying, k = l.k * l.k * (3 - 2 * l.k), y0 = EYE, y1 = l.y + Math.sin(st * 1.3) * 0.004 * (this.holding ? 0 : 1); let dy = l.yaw - l.from; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      cam.position.set(this.pos.x + nx * sh * 0.03, groundAt(w.L, this.pos.x, this.pos.z) + y0 + (y1 - y0) * k, this.pos.z);
+      cam.rotation.set((l.pitch + l.oy) * k + ny * sh * 0.02, l.from + dy * k + l.ox, l.roll * l.side * k + nx * sh * 0.03, 'YXZ'); this.lockerMove = null; return;
     }
     // in or out of a locker: ease from where the camera was to where it's going, instead of a cut
     if (this.lockerMove) {

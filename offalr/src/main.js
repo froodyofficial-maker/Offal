@@ -12,7 +12,8 @@ import { Motes } from './motes.js';
 import { surfReady, setSurfAniso } from './surf.js';
 import { Vis } from './vis.js';
 import { Mother } from './mother.js';
-import { Busy } from './busy.js';
+import { PlayDead } from './dead.js';
+import { Shift } from './workers.js';
 import { Shard } from './shard.js';
 import { mic } from './mic.js';
 import { detectTier, resolveGfx, applyGfx, renderScale, DynRes, Refresh, PRESETS, OPTS, LOAD_TIME } from './gfx.js';
@@ -164,14 +165,17 @@ const G = {
 G.inv = freshInv();
 gun = new Gun(G, camera, mats, audio);
 const director = new Director(G, mats);
-G.busy = REMASTER ? new Busy(G) : null;
+G.dead = REMASTER ? new PlayDead(G) : null;
+player.onLie = (dx, dy) => G.dead && G.dead.look(dx, dy);
+G.blood = blood;
+G.crew = REMASTER ? new Shift(G) : null; // the dead, still at work (workers.js)
+G.shouted = (w) => { caption('one of them, screaming', w.pos); if (!G.seenShout) { G.seenShout = true; UI.message('It’s calling him.', 2.6); } };
 const shard = new Shard(G, mats);
 G.motherStops = () => { UI.message(G.hints === false ? 'She has stopped.' : 'She has stopped. Don’t move. Or hum it back to her: hold <b>H</b>.', 4); };
 G.motherSoothed = () => { UI.message('She goes on with it. She’s moving away.', 2.6); ach('lullaby'); };
-G.onFooled = () => ach('busy');
+G.onFooled = () => ach(G.dragged ? 'dragged' : 'dead');
 G.spatter = () => { if (!THREE.gore.less) blood.splash(0.16, true); };
 shard.ready(); if (shard.me) scene.add(shard.me.root);
-addEventListener('mousedown', (e) => { if (e.button === 0 && G.state === 'play' && G.busy && G.busy.now && G.busy.now.t > 0.3) G.busy.chop(true); });
 const guide = new Guide(G);
 
 // OFFAL: REMASTERED: the original drops body bags on any free tile of a morgue room, so two or three can end up
@@ -345,6 +349,7 @@ function updateMenu(dt) {
 // ---------- floors ----------
 function disposeLevel() {
   if (!G.B) return;
+  if (G.crew) G.crew.clear(scene);
   scene.remove(G.B.group);
   for (const l of G.offLights || []) scene.remove(l);
   G.offLights = [];
@@ -378,7 +383,7 @@ function loadFloor(depth, seed) {
   G.puzzles = new Puzzles(G, D.puzzles, seed + 17);
   G.drops = []; G.sel = 0;
   placeLoot(depth, seed);
-  if (G.busy) { G.busy.stop(); G.busy.list = []; if (!D.intro && !D.mother && G.mode !== 'hunt') THREE.ownRandom(() => G.busy.place(B, mats, depth < 3 ? 2 : 3)); }
+  if (G.dead) G.dead.reset(B);
   scene.add(B.group);
   // each kind of floor brings its own light and colour (overtime picks kinds at random)
   const TH = THEMES[D.theme] || THEMES.plant;
@@ -398,6 +403,7 @@ function loadFloor(depth, seed) {
   if (G.mode === 'hunt') scene.fog.density = 0.035;
   for (const l of lampLights) l.color.setHex(G.info.lamp);
   G.hunters = B.hunterSpawns.slice(0, Math.min(1, D.hunters)).map((p, i) => { const h = D.mother && REMASTER ? new Mother(G, mats, p, i) : new Hunter(G, mats, p, i); scene.add(h.obj); return h; });
+  if (G.crew) THREE.ownRandom(() => G.crew.build({ ...D, depth }, mats, scene));
   G.flies = B.corpses.map((c) => audio.flies(c.pos));
   // a locker or two has someone in it already, on some floors
   if (!D.intro && B.lockers.length > 2) { const n = B.lockers.length > 6 && Math.random() < 0.5 ? 2 : 1; const pick = B.lockers.slice().sort(() => Math.random() - 0.5).slice(0, n); if (depth % 3 === 2) for (const lk of pick) lk.filled = true; } // (only every third floor: B2, B5, B8, B11)
@@ -1104,6 +1110,7 @@ function toMenu() {
 
 function findInteract() {
   const B = G.B, D = G.D;
+  if (player.lying) return null;
   if (player.hidden) return { type: 'unhide' };
   if (inAlcove() && G.lift.phase === 'open') {
     if (player.tags > 0) return { type: 'feed' };
@@ -1125,7 +1132,7 @@ function findInteract() {
     const fx = lk.pos.x + lk.facing.x * 0.6, fz = lk.pos.z + lk.facing.z * 0.6;
     consider({ type: 'locker', lk }, lk.pos, Math.hypot(fx - player.pos.x, fz - player.pos.z), 0.95, 0.4);
   }
-  for (const p of G.busy && !G.D.intro ? G.busy.interactables() : []) consider({ type: 'puzzle', p }, p.pos, Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z), p.range, p.minFacing, 0.1);
+  if (!best && G.dead && G.dead.near()) return { type: 'dead' };
   for (const p of G.puzzles.interactables()) consider({ type: 'puzzle', p }, p.pos, Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z), p.range, p.minFacing, 0.3);
   for (const d of G.drops || []) consider({ type: 'drop', d }, d.pos, Math.hypot(d.pos.x - player.pos.x, d.pos.z - player.pos.z), 1.5, 0.5, 0.4);
   return best;
@@ -1168,6 +1175,7 @@ function handleInteract(dt) {
   // the E that closes the keypad mustn't also reopen it
   if (UI.keypad.isOpen) G.kpCool = 0.3; else G.kpCool = (G.kpCool || 0) - dt;
   if (UI.keypad.isOpen || G.kpCool > 0) { UI.prompt(null); G.holdT = 0; return; }
+  if (G.crew && G.crew.cling) { UI.prompt('<kbd>E</kbd> <kbd>E</kbd> <kbd>E</kbd>&nbsp; GET HIM OFF YOU', Math.min(1, G.crew.shoves / 5)); G.holdT = 0; return; }
   const it = findInteract(), B = G.B, D = G.D;
   const holdE = keys.has('KeyE'), tapE = tapped('KeyE');
   if (!it) { UI.prompt(null); G.holdT = 0; G.holdId = null; return; }
@@ -1180,6 +1188,10 @@ function handleInteract(dt) {
     if (G.holdT >= 1) { G.holdT = 0; done(); }
   };
   switch (it.type) {
+    case 'dead':
+      UI.prompt('<kbd>X</kbd>&nbsp; PLAY DEAD');
+      if (tapE) G.dead.start(G.dead.near());
+      break;
     case 'corpse': {
       const c = it.c;
       if (holdE) {
@@ -1189,13 +1201,13 @@ function handleInteract(dt) {
         G.cutT -= dt;
         if (G.cutT < 0) {
           G.cutT = 0.32 + Math.random() * 0.25;
-          audio.squelch(0.9);
+          audio.squelch(0.9); if (G.crew) G.crew.upset(player.pos, 7, 0.075); // (they mind that)
           blood.splash(0.25, true);
           player.shake = Math.max(player.shake, 0.22);
         }
         player.vel.multiplyScalar(0.8);
       }
-      UI.prompt('<kbd>E</kbd>&nbsp; HOLD — CUT OUT THE TAG', Math.min(1, c.progress));
+      UI.prompt(`<kbd>E</kbd>&nbsp; HOLD — CUT OUT THE TAG${G.dead && c.progress < 0.02 ? ' &nbsp;·&nbsp; <kbd>X</kbd>&nbsp; PLAY DEAD' : ''}`, Math.min(1, c.progress));
       if (c.progress >= 1) harvest(c);
       break;
     }
@@ -1664,8 +1676,10 @@ function updateGame(dt, t) {
   G.torchKill -= dt;
   G.slowT -= dt;
   G.humKey = !!(G.D.mother && keys.has('KeyH') && !player.hidden);
+  if (torchHand && torchHand.root) torchHand.root.visible = !player.lying;
+  if (!!player.lying !== !!G.lyingUI) { G.lyingUI = !!player.lying; UI.$('hud').classList.toggle('lying', G.lyingUI); }
   mic.update(dt); if (mic.on && !G.D.mother && mic.level > 0.3 && (G.micT = (G.micT || 0) - dt) < 0) { G.micT = 0.45; G.noise(player.pos, 3 + mic.level * 15, mic.level > 0.8, 'other'); }
-  const working = !!(G.busy && G.busy.update(dt, tapped, keys)); if (G.state !== 'play') return;
+  const working = !!(G.dead && G.dead.update(dt, tapped, keys)); if (G.state !== 'play') return;
   G.eye = REMASTER ? shard.update(dt, keys.has('KeyV'), camera.aspect) : null;
   G.frozen = UI.keypad.isOpen || working || !!G.eye;
   const listen = keys.has('KeyQ') && !player.hidden && !G.frozen;
@@ -1677,6 +1691,7 @@ function updateGame(dt, t) {
   if (torchHand) torchHand.update(dt);
   if (motes) { camera.updateMatrixWorld(); motes.update(dt, camera, player.torch, renderer.getDrawingBufferSize(_buf).y * post.q.scale); }
   for (const h of G.hunters) h.update(dt, t);
+  if (G.crew && G.state === 'play') G.crew.update(dt, t, tapped);
   if (G.state !== 'play') return; // a hunter may have just killed you
   updateLift(dt);
   if (G.state !== 'play') return;
