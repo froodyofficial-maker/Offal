@@ -17,6 +17,7 @@ const shots = [];
 for (const j of jobs) {
   const [f, vs] = j.split(':');
   await p.evaluate((f) => { const o = window.__offal; o.G.state = 'menu'; o.startRun('story', true, 'normal', { floor: +f }); let k = 0; while (o.G.state === 'transition' && k++ < 900) { o.G.warming = false; o.updateTransition(0.05); } if (o.G.state === 'letter') o.G.state = 'play'; o.G.dev = { ghost: true }; o.player.inLift = false; o.step(1 / 30, 60); return o.surfReady(); }, f);
+  await p.evaluate(() => window.__offal.surfReady().then(() => 0));
   for (const v of vs.split(',')) {
     const info = await p.evaluate(async (v) => {
       const o = window.__offal, G = o.G, T = 2, pl = o.player;

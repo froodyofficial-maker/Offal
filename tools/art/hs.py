@@ -70,10 +70,10 @@ class Model:
             E = bm.verts.layers.float.new('e'); bm.normal_update(); sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > R(28)]; new = set()
             if b and sharp:
                 size = min(v for v in (max(q.co[i] for q in bm.verts) - min(q.co[i] for q in bm.verts) for i in range(3))); b = min(b, size * .22)
-                r = bmesh.ops.bevel(bm, geom=sharp, offset=b, offset_type='OFFSET', segments=2, profile=.5, affect='EDGES', clamp_overlap=True); new = set(r['faces'])
+                r = bmesh.ops.bevel(bm, geom=sharp, offset=b, offset_type='OFFSET', segments=2 if size > .07 else 1, profile=.5, affect='EDGES', clamp_overlap=True); new = set(r['faces'])
                 for v in bm.verts:
-                    k = [q in new for q in v.link_faces]; v[E] = 1. if k and all(k) else .72 if any(k) else 0.
-                big = [q for q in bm.faces if q not in new and len(q.verts) <= 40 and q.calc_area() > .0012]
+                    k = [q in new for q in v.link_faces]; v[E] = 1. if k and all(k) else (.72 if size > .07 else .9) if any(k) else 0.
+                big = [q for q in bm.faces if q not in new and len(q.verts) <= 40 and q.calc_area() > (.0035 if size > .03 else .009)]
                 for q in big:
                     c = q.calc_center_median(); w = min((v.co - c).length for v in q.verts); L = [e.calc_length() for e in q.edges]; t = min(.03, w * .3, (min(L) if len(L) <= 6 else w) * .3)
                     if t < .003: continue
@@ -84,7 +84,7 @@ class Model:
                 bmesh.ops.split_edges(bm, edges=sharp)
             # long plain faces get enough points for the shade in the corners to land on
             for _ in range(0 if lo else 2):
-                lg = [e for e in bm.edges if e.calc_length() > .42 and all(len(q.verts) <= 4 for q in e.link_faces)]
+                lg = [e for e in bm.edges if e.calc_length() > .6 and all(len(q.verts) <= 4 for q in e.link_faces)]
                 if lg and len(bm.verts) < 1500: bmesh.ops.subdivide_edges(bm, edges=lg, cuts=1, use_grid_fill=True)
             bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='BEAUTY'); bm.normal_update(); bm.verts.ensure_lookup_table(); bm.verts.index_update()
             V = np.array([v.co for v in bm.verts]); T = np.array([[v.index for v in q.verts] for q in bm.faces]); e = np.array([v[E] for v in bm.verts]) if not lo else np.full(len(bm.verts), .22); fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); N = np.zeros_like(V)

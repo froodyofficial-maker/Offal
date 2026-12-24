@@ -127,7 +127,7 @@ export function bakeStatic(group, roots, wholes = [], cell = CELL) {
     if (live.has(o) || !visibleChain(o, group)) return;
     const e = o.matrixWorld.elements;
     // machinery and scans in small blocks: each drops to its light copy when you're away from it
-    const c = o.material && o.material.userData && o.material.userData.hard ? (cell > CELL ? 16 : 10) : o.geometry && LOWER.has(o.geometry) ? 9 : cell;
+    const c = o.material && o.material.userData && o.material.userData.hard ? (cell > CELL ? 12 : 10) : o.geometry && LOWER.has(o.geometry) ? 9 : cell;
     const k = bucketKey(o, `${Math.floor(e[12] / c)},${Math.floor(e[14] / c)}`);
     if (k) addTo(buckets, o, k);
   });
