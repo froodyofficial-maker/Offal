@@ -511,6 +511,7 @@ export class RMPipeline {
       vc.updateMatrixWorld();
       vc.matrixWorldInverse.copy(vc.matrixWorld).invert();
       vc.layers.set(1); // only the big shapes and the lights (detail.js marks them)
+      if (vc.far > 17) { const m = vc.projectionMatrix.elements, n = vc.near, f = 17; m[10] = -(f + n) / (f - n); m[14] = (-2 * f * n) / (f - n); vc.projectionMatrixInverse.copy(vc.projectionMatrix).invert(); } // (nothing further off than this is ever made out in a wet floor)
       REFL.reflMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
       REFL.reflGain.value = 0; // the floor must not sample the mirror while it is being drawn (nor even have it bound)
       REFL.tReflect.value = this.black;

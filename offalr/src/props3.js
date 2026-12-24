@@ -8,7 +8,8 @@ import { machine, hasMachine } from './machines.js';
 import { model } from './assets.js';
 import { canvas } from './textures.js';
 
-const phong = (o) => new THREE.MeshPhongMaterial(o);
+// one material per look, however many times a builder asks for it: things that share one can be welded together
+const made = new Map(), phong = (o) => { if (Object.values(o).some((v) => v && typeof v === 'object')) return new THREE.MeshPhongMaterial(o); const k = JSON.stringify(o); if (!made.has(k)) made.set(k, new THREE.MeshPhongMaterial(o)); return made.get(k); };
 const tex = (w, h, draw) => { const { c, g } = canvas(w, h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const mk = (geo, mat, cast = true) => { const o = new THREE.Mesh(geo, mat); o.castShadow = cast; o.receiveShadow = true; return o; };
 const at = (o, x, y, z, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };

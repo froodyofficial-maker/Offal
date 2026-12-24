@@ -3,12 +3,13 @@
 // shadows) and out of the matrix updates until you come round the corner. And what is across the room is drawn from
 // its light copy (LOWER: bodies.js, props.js). The walls, floors and ceilings themselves are left alone: they are cheap.
 import * as THREE from 'three';
-import { LOWER } from './bodies.js';
+import { LOWER } from './lower.js';
 
 const T = 2, REACH = 21, RAYS = 540, NEAR = 5.5;
 const _b = new THREE.Box3(), _c = new THREE.Vector3();
 export class Vis {
-  constructor(L, group) {
+  constructor(L, group, lodOnly = false) { // (B10's hall is open: nothing there hides anything, but far things still go light)
+    this.lodOnly = lodOnly;
     this.L = L; this.items = []; this.heavy = []; this.seen = new Uint8Array(L.W * L.H); this.at = null; this.on = true; this.stats = [0, 0];
     const add = (o) => {
       if (o.isLight || o.isPoints) return;
@@ -20,8 +21,8 @@ export class Vis {
       this.items.push({ o, meshes, x0: Math.max(0, x0), x1: Math.min(L.W - 1, x1), z0: Math.max(0, z0), z1: Math.min(L.H - 1, z1), hid: false, mask: null });
     };
     group.updateMatrixWorld(true);
-    for (const o of group.children) add(o);
-    group.traverse((m) => { if (m.isMesh && LOWER.has(m.geometry)) this.heavy.push({ m, hi: m.geometry, lo: LOWER.get(m.geometry), p: new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()), far: false }); });
+    if (!lodOnly) for (const o of group.children) add(o);
+    group.traverse((m) => { if (!m.isMesh || !LOWER.has(m.geometry)) return; const box = new THREE.Box3().setFromObject(m); this.heavy.push({ m, hi: m.geometry, lo: LOWER.get(m.geometry), box, p: box.getCenter(new THREE.Vector3()), body: !m.material.userData.hard, far: false }); });
   }
   look(x, z) {
     const { grid, W, H } = this.L, s = this.seen; s.fill(0);
@@ -36,14 +37,14 @@ export class Vis {
   update(cam) {
     cam.getWorldPosition(_c);
     if (this.at && Math.hypot(this.at.x - _c.x, this.at.z - _c.z) < 0.3) return;
-    this.at = { x: _c.x, z: _c.z }; this.look(_c.x, _c.z);
+    this.at = { x: _c.x, z: _c.z }; if (!this.lodOnly) this.look(_c.x, _c.z);
     const { W } = this.L, d = this.wide; let hid = 0;
     for (const it of this.items) {
       let v = !this.on; for (let z = it.z0; z <= it.z1 && !v; z++) for (let x = it.x0; x <= it.x1; x++) if (d[z * W + x]) { v = true; break; }
       if (!v) hid++; if (v !== it.hid) continue;
       this.set(it, !v);
     }
-    for (const h of this.heavy) { const r = Math.hypot(h.p.x - _c.x, h.p.z - _c.z), far = h.far ? r > NEAR - 0.6 : r > NEAR; if (far !== h.far) { h.far = far; h.m.geometry = far ? h.lo : h.hi; } }
+    for (const h of this.heavy) { const b = h.box, r = Math.hypot(Math.max(b.min.x - _c.x, 0, _c.x - b.max.x), Math.max(b.min.z - _c.z, 0, _c.z - b.max.z)), far = h.far ? r > NEAR - 0.6 : r > NEAR; if (far !== h.far) { h.far = far; h.m.geometry = far ? h.lo : h.hi; } }
     this.stats = [this.items.length - hid, this.items.length];
   }
   set(it, hide) {

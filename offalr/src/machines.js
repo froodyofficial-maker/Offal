@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 import { finish } from './hard.js';
+import { LOWER } from './lower.js';
 
 const url = (f) => (globalThis.OFFAL_ASSETS && globalThis.OFFAL_ASSETS[f]) || 'assets/' + f, G = {};
 const own = (a) => { if (!a.isInterleavedBufferAttribute && !a.normalized) return a; const o = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) for (let k = 0; k < 3; k++) o[i * 3 + k] = k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : a.getZ(i); return new THREE.BufferAttribute(o, 3); }; // (three plain floats each: what the baker welds)
@@ -11,7 +12,10 @@ export function loadMachines() {
   return new GLTFLoader().loadAsync(url('art/machines.glb')).then((g) => g.scene.traverse((o) => {
     if (!o.isMesh) return; const q = new THREE.BufferGeometry(), a = o.geometry.attributes; q.setAttribute('position', own(a.position)); q.setAttribute('normal', own(a.normal)); q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(a.position.count * 2), 2)); q.setAttribute('color', own(a.color)); q.setIndex(o.geometry.index); q.computeBoundingSphere(); q.computeBoundingBox(); q.userData.shared = true;
     const n = (o.userData.name || o.name); const m = /^([a-z_0-9]+?)[.]?(ss|green|iron|yellow|red|black|greenlit|rubber|belt|water|galv|chrome|copper|brass|enamel|glass|soot|fat|pipe|white|cream|blue|wood|orange|lead|lamp|grey)$/.exec(n); if (m) (G[m[1]] ||= {})[m[2]] = q;
-  }), (e) => globalThis.console.warn('machines', e));
+  }), (e) => globalThis.console.warn('machines', e)).then(() => { // each one's light copy, for across the room (what the light one doesn't have at all, a row of bolts, becomes nothing)
+    const none = new THREE.BufferGeometry(); for (const [n, s] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) none.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3 * s), s)); none.setIndex([0, 1, 2]); none.userData.shared = true; none.computeBoundingSphere();
+    for (const n of Object.keys(G)) if (G[n + '_lo']) for (const f in G[n]) LOWER.set(G[n][f], G[n + '_lo'][f] || none);
+  });
 }
 export const hasMachine = (n) => !!G[n];
 const std = (o) => new THREE.MeshStandardMaterial(o);

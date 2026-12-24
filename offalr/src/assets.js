@@ -3,6 +3,7 @@
 // surface painters can use it synchronously. The single-file build carries the files inline (window.OFFAL_ASSETS);
 // the dev server reads them from offalr/assets/.
 import * as THREE from 'three';
+import { LOWER } from './lower.js';
 import { GLTFLoader } from '../../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 
 export const MODELS = ['metal_office_desk', 'SchoolChair_01', 'wheelchair_01', 'metal_tool_chest', 'barrel_03', 'cardboard_box_01',
@@ -22,6 +23,8 @@ const url = (f) => (globalThis.OFFAL_ASSETS && globalThis.OFFAL_ASSETS[f]) || 'a
 const models = {}, photos = {};
 const KEEP = ['position', 'normal', 'uv']; // what the baker can weld (bake.js)
 
+const flat = (a) => { if (!a.isInterleavedBufferAttribute && !a.normalized && a.array instanceof Float32Array) return a; const s = a.itemSize, o = new Float32Array(a.count * s); for (let i = 0; i < a.count; i++) { o[i * s] = a.getX(i); if (s > 1) o[i * s + 1] = a.getY(i); if (s > 2) o[i * s + 2] = a.getZ(i); } return new THREE.BufferAttribute(o, s); };
+
 // one model: every mesh in it baked into its own space, its materials made the kind this look uses
 function prepare(scene) {
   scene.updateMatrixWorld(true);
@@ -29,7 +32,7 @@ function prepare(scene) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
-    for (const n of Object.keys(g.attributes)) if (!KEEP.includes(n)) g.deleteAttribute(n);
+    for (const n of Object.keys(g.attributes)) if (!KEEP.includes(n)) g.deleteAttribute(n); else g.setAttribute(n, flat(g.attributes[n])); // (the baker only welds plain arrays: left as they come, every carton on B10 was a draw of its own)
     if (!g.attributes.normal) g.computeVertexNormals();
     g.userData.shared = true; // (kept from floor to floor: the level teardown leaves it alone)
     const src = o.material;
@@ -47,7 +50,7 @@ function prepare(scene) {
       m.userData.shared = true;
       mats.set(src, m);
     }
-    parts.push({ geo: g, mat: m });
+    parts.push({ geo: g, mat: m, name: o.name });
   });
   const box = new THREE.Box3();
   for (const p of parts) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
@@ -63,7 +66,8 @@ export function loadAssets() {
     img.onerror = () => { globalThis.console.warn('asset', n); ok(); };
     img.src = url(`textures/${n}.jpg`);
   }));
-  return Promise.all(jobs);
+  if (THREE.REMASTERED) jobs.push(loader.loadAsync(url('models/_light.glb')).then((g) => prepare(g.scene), () => null)); // the same scans, light, for across the room
+  return Promise.all(jobs).then((r) => { const l = r[r.length - 1]; if (THREE.REMASTERED && l) for (const p of l.parts) { const [n, k] = p.name.split('__'); if (models[n] && models[n].parts[+k]) LOWER.set(models[n].parts[+k].geo, p.geo); } });
 }
 
 export const hasModel = (n) => !!models[n];

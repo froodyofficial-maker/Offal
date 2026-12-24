@@ -56,7 +56,15 @@ class Model:
     def _ob(s, bm): me = bpy.data.meshes.new('t'); bm.to_mesh(me); o = bpy.data.objects.new('t', me); bpy.context.collection.objects.link(o); bpy.context.view_layer.update(); return o
     def at(s, x=0, y=0, z=0, ry=0): s.M = Matrix.Translation((x, y, z)) @ Euler((0, R(ry), 0)).to_matrix().to_4x4(); return s
     # ---- finishing ----
-    def build(s, rays=36, reach=.45):
+    def build(s, rays=36, reach=.45, lo=False):
+        if lo: # from across the room: no broken edges, no bolts, round things with fewer sides
+            keep = []
+            for f, bm, b in s.parts:
+                P = np.array([v.co for v in bm.verts]); d = np.sort(P.max(0) - P.min(0))
+                if d[2] < .05 or (d[1] < .022 and d[2] < .3): bm.free(); continue
+                if len(bm.faces) > 40: o = s._ob(bm); mod = o.modifiers.new('d', 'DECIMATE'); mod.ratio = max(.12, min(.6, 60 / len(bm.faces))); n = bmesh.new(); bpy.context.view_layer.update(); n.from_object(o, bpy.context.evaluated_depsgraph_get()); bpy.data.objects.remove(o); bm.free(); bm = n
+                keep.append([f, bm, 0])
+            s.parts = keep; rays = 14
         by = {}
         for f, bm, b in s.parts:
             E = bm.verts.layers.float.new('e'); bm.normal_update(); sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > R(28)]; new = set()
@@ -75,11 +83,11 @@ class Model:
             elif sharp:
                 bmesh.ops.split_edges(bm, edges=sharp)
             # long plain faces get enough points for the shade in the corners to land on
-            for _ in range(2):
-                lo = [e for e in bm.edges if e.calc_length() > .42 and all(len(q.verts) <= 4 for q in e.link_faces)]
-                if lo and len(bm.verts) < 1500: bmesh.ops.subdivide_edges(bm, edges=lo, cuts=1, use_grid_fill=True)
+            for _ in range(0 if lo else 2):
+                lg = [e for e in bm.edges if e.calc_length() > .42 and all(len(q.verts) <= 4 for q in e.link_faces)]
+                if lg and len(bm.verts) < 1500: bmesh.ops.subdivide_edges(bm, edges=lg, cuts=1, use_grid_fill=True)
             bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='BEAUTY'); bm.normal_update(); bm.verts.ensure_lookup_table(); bm.verts.index_update()
-            V = np.array([v.co for v in bm.verts]); T = np.array([[v.index for v in q.verts] for q in bm.faces]); e = np.array([v[E] for v in bm.verts]); fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); N = np.zeros_like(V)
+            V = np.array([v.co for v in bm.verts]); T = np.array([[v.index for v in q.verts] for q in bm.faces]); e = np.array([v[E] for v in bm.verts]) if not lo else np.full(len(bm.verts), .22); fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); N = np.zeros_like(V)
             for i in range(3): np.add.at(N, T[:, i], fn)
             N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); g = by.setdefault(f, [[], [], [], [], 0]); g[0].append(V); g[1].append(N); g[2].append(e); g[3].append(T + g[4]); g[4] += len(V); bm.free()
         allV = []; allT = []; o = 0
@@ -101,6 +109,9 @@ class Model:
 def write(path, models, info=None):
     M = {}; tot = 0
     for m in models:
-        for f, g in m.build().items(): M[f'{m.name}.{f}'] = g; tot += len(g['index'])
-        print(m.name, sum(len(g['index']) for k, g in M.items() if k.startswith(m.name + '.')))
+        for lo in (False, True):
+            if lo: m = m.again()
+            q = m.build(lo=lo)
+            for f, g in q.items(): M[f'{m.name}{"_lo" if lo else ""}.{f}'] = g
+            print(m.name, 'lo' if lo else 'hi', sum(len(g['index']) for g in q.values()))
     glb.write(path, M, extras=info or {}); print('total', tot)

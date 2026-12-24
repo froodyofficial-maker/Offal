@@ -13,7 +13,8 @@ import { canvas, BLOOD, wallSplat } from './textures.js';
 import { vendingHD } from './vendr.js';
 import { forkliftHD } from './forklift.js';
 
-const phong = (o) => new THREE.MeshPhongMaterial(o);
+// one material per look, however many times a builder asks for it: things that share one can be welded together
+const made = new Map(), phong = (o) => { if (Object.values(o).some((v) => v && typeof v === 'object')) return new THREE.MeshPhongMaterial(o); const k = JSON.stringify(o); if (!made.has(k)) made.set(k, new THREE.MeshPhongMaterial(o)); return made.get(k); };
 function M(mats) {
   if (mats.p2) return mats.p2;
   const tex = (w, h, draw) => { const { c, g } = canvas(w, h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };

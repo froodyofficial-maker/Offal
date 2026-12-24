@@ -364,4 +364,6 @@ def trolleycart(): # a meat dolly: stainless tub on four castors
     return m
 
 if __name__ == '__main__':
-    want = sys.argv[2:] or list(ALL); write(sys.argv[1], [ALL[n]() for n in want])
+    want = sys.argv[2:] or list(ALL); ms = []
+    for n in want: q = ALL[n](); q.again = ALL[n]; ms.append(q)
+    write(sys.argv[1], ms)

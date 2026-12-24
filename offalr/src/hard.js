@@ -7,14 +7,19 @@ import * as THREE from 'three';
 import { surfTex } from './surf.js';
 
 const HEAD = `
-uniform sampler2D hA, hB, hRC, hPN, hRN; uniform vec3 hTint; uniform vec4 hK; uniform vec4 hK2;
+uniform sampler2D hA, hB, hRC, hPN, hRN;
+#ifdef HARD_WELD
+flat varying vec3 hTint; flat varying vec4 hK; flat varying vec4 hK2;
+#else
+uniform vec3 hTint; uniform vec4 hK; uniform vec4 hK2;
+#endif
 varying vec3 vHP; varying vec3 vHN; varying vec3 vHC; varying float vHY;
 // one read along the way the face looks, not three blended: where two ways meet the choice is dithered, so nothing shows
-vec2 hUV, hGX, hGY; vec3 hAX, hAY;
+vec2 hUV, hGX, hGY; vec3 hAX, hAY; float hLod;
 void hPick(vec3 n){ vec3 a = abs(n); float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5; a.x += d * 0.22; a.z -= d * 0.22; 
   if (a.y > a.x && a.y > a.z) { hAX = vec3(1.0, 0.0, 0.0); hAY = vec3(0.0, 0.0, 1.0); } else if (a.x > a.z) { hAX = vec3(0.0, 0.0, 1.0); hAY = vec3(0.0, 1.0, 0.0); } else { hAX = vec3(1.0, 0.0, 0.0); hAY = vec3(0.0, 1.0, 0.0); }
-  hUV = vec2(dot(vHP, hAX), dot(vHP, hAY)); vec3 gx = dFdx(vHP), gy = dFdy(vHP); hGX = vec2(dot(gx, hAX), dot(gx, hAY)); hGY = vec2(dot(gy, hAX), dot(gy, hAY)); }
-vec4 h2(sampler2D t, float k, float o){ return textureGrad(t, hUV * k + o, hGX * k, hGY * k); }
+  hUV = vec2(dot(vHP, hAX), dot(vHP, hAY)); vec3 gx = dFdx(vHP), gy = dFdy(vHP); hGX = vec2(dot(gx, hAX), dot(gx, hAY)); hGY = vec2(dot(gy, hAX), dot(gy, hAY)); hLod = 0.5 * log2(max(min(dot(hGX, hGX), dot(hGY, hGY)) * 4.0, max(dot(hGX, hGX), dot(hGY, hGY)) * 0.6) + 1e-12) + 9.4; } // (1024 across; sharper than strictly right when it runs away from you)
+vec4 h2(sampler2D t, float k, float o){ return textureLod(t, hUV * k + o, hLod + log2(k)); }
 float hRough, hMetal, hOcc; vec3 hCol; vec2 hBump;`;
 const LAYERS = `
 { hPick(vHN); vec4 a = h2(hA, 0.9, 0.0), b = h2(hB, 1.17, 0.31); float big = h2(hB, 0.21, 0.7).b, fine = a.b;
@@ -54,8 +59,17 @@ export function finish(kind, color, o = {}) {
   vec3 T = r1 * uv0.x + r2 * uv1.x, B = r1 * uv0.y + r2 * uv1.y; float im = max(dot(T, T), dot(B, B)); if (im > 0.0) { float k = sg * inversesqrt(im); normal = normalize(normal + (T * hBump.x + B * hBump.y) * k * 1.4); } }`)
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= hOcc; reflectedLight.indirectSpecular *= hOcc;');
     };
-    m.customProgramCacheKey = () => 'hard'; m.userData.shared = true; m.userData.hard = kind; m.shininess = 30; m.specular = new THREE.Color(0x111111); m.clone = () => { const q = finish(kind, color, o); q.color.copy(m.color); q.userData.shared = false; return q; }; return m;
+    m.customProgramCacheKey = () => 'hard'; m.userData.shared = true; m.userData.hard = kind; m.userData.hv = () => { const k = u.hK.value, j = u.hK2.value, q = (v, r) => Math.max(0, Math.min(255, Math.round((v / r) * 255))); return [[Math.sqrt(m.color.r), Math.sqrt(m.color.g), Math.sqrt(m.color.b), 0].map((v) => q(v, 1)), [q(k.x, 2), q(k.y, 2), q(k.z, 2), q(k.w, 1)], [q(j.x, 1), q(j.y, 1), q(j.z, 2), q(j.w, 1)]]; }; m.shininess = 30; m.specular = new THREE.Color(0x111111); m.clone = () => { const q = finish(kind, color, o); q.color.copy(m.color); q.userData.shared = false; return q; }; return m;
   });
+}
+
+// all the finishes in one: what each part is made of is carried by its own vertices (the baker writes it), so a block of
+// machinery is a single draw whatever colours it's painted
+const welded = {};
+export function weldedHard(side) {
+  return (welded[side] ||= THREE.ownRandom(() => { const m = finish('steel', 0xffffff, { side }), was = m.onBeforeCompile; m.defines = { ...m.defines, HARD_WELD: '' }; m.envMapIntensity = 1.6;
+    m.onBeforeCompile = (sh) => { was(sh); sh.vertexShader = sh.vertexShader.replace('attribute vec3 color;', 'attribute vec3 color; attribute vec4 hvT, hvA, hvB;\nflat varying vec3 hTint; flat varying vec4 hK; flat varying vec4 hK2;').replace('vHC = color;', 'vHC = color; hTint = hvT.rgb * hvT.rgb; hK = hvA * vec4(2.0, 2.0, 2.0, 1.0); hK2 = hvB * vec4(1.0, 1.0, 2.0, 1.0);'); };
+    m.customProgramCacheKey = () => 'hardweld'; m.userData.weld = true; return m; }));
 }
 
 // the remaster's finish, or the classic look's own material

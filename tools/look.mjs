@@ -11,6 +11,8 @@ const p = await b.newPage({ viewport: { width: W, height: H } });
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log('CON', m.text().slice(0, 400)));
 await p.goto(`http://localhost:8090/offalr/?gfx=${gfx}&dyn=0`); await p.waitForFunction(() => window.__offal, null, { timeout: 60000 });
 await p.evaluate(() => { document.querySelector('#warn')?.click(); });
+// (the game's own loop is stopped: only the frames asked for are drawn)
+await p.evaluate(() => { window.__raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = () => 0; });
 const shots = [];
 for (const j of jobs) {
   const [f, vs] = j.split(':');
@@ -29,7 +31,7 @@ for (const j of jobs) {
       pl.pos.x = x; pl.pos.z = z; pl.yaw = yaw; pl.pitch = pitch; pl.vel && pl.vel.set && pl.vel.set(0, 0, 0);
       for (const id of ['hud', 'blood', 'touch', 'osd']) { const e = document.getElementById(id); if (e) e.style.opacity = 0; }
       o.step(1 / 60, 3); pl.pos.x = x; pl.pos.z = z; pl.yaw = yaw; pl.pitch = pitch; o.post.snap();
-      const raf = () => new Promise((r) => requestAnimationFrame(r)); for (let i = 0; i < 3; i++) await raf();
+      for (let i = 0; i < 3; i++) { o.renderer.info.reset(); o.post.render(o.scene, o.player.cam); } await new Promise((r) => window.__raf(r));
       const i = o.renderer.info.render; return { calls: i.calls, tris: i.triangles, vis: G.vis && G.vis.stats.join("/") };
     }, v);
     const buf = await p.screenshot({ type: 'jpeg', quality: 82, timeout: 90000 }); shots.push([`${f}:${v}`, buf]); console.log(f, v, JSON.stringify(info));

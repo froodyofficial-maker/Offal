@@ -5,6 +5,7 @@
 // Hex nuts and other deliberately faceted parts (6 sides or fewer) are left faceted.
 import * as THREE from 'three';
 import { hardBox, hardCyl } from './hard.js';
+import { LOWER } from './lower.js';
 import { RoundedBoxGeometry } from '../../vendor/three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const done = new WeakMap(); // original geometry -> its finer replacement (or itself when it is left alone)
@@ -70,6 +71,7 @@ function upgradeGeometry(g) {
   if (n) return n;
   n = (plain(g) && THREE.ownRandom(() => finer(g))) || g;
   if (n !== g && reshaped(g, n)) { n.dispose(); n = g; }
+  if (n !== g && n.attributes.color) LOWER.set(n, g); // (from across the room the plain box will do)
   if (n !== g) n.userData.shared = true; // the level teardown leaves shared geometry alone
   done.set(g, n);
   return n;

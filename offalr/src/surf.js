@@ -49,7 +49,7 @@ export function bloodFilm(name, floor = false) {
   if (made.has('b' + name)) return made.get('b' + name);
   const m = THREE.ownRandom(() => new THREE.MeshStandardMaterial({ map: surfTex(name + '_c'), normalMap: surfTex(name + '_n'), roughnessMap: surfTex(name + '_o'), metalness: 0, roughness: 1, envMapIntensity: 1.4, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   for (const t of [m.map, m.normalMap, m.roughnessMap]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  if (floor) patchWet(m, { gain: 1.2 }); m.userData.shared = true; made.set('b' + name, m); return m;
+  if (floor) { patchWet(m, { gain: 1.2 }); m.normalScale.set(0.5, 0.5); } // (the lip of a pool shouldn't draw a white line round it) m.userData.shared = true; made.set('b' + name, m); return m;
 }
 const SETS = {
   plant: [['plant0', 'plant1', 'plant2'], 'fplant', 'cplant'], morgue: [['ward'], 'fward', 'cward'], sewer: [['sewer'], 'fsewer', 'csewer'], processing: [['factory'], 'ffactory', 'cfactory'],

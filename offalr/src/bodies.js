@@ -5,6 +5,7 @@
 // with the rest of the floor.
 import * as THREE from 'three';
 import { small } from './surf.js';
+import { LOWER } from './lower.js';
 import { GLTFLoader } from '../../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 import { patchFlesh } from './flesh.js';
 
@@ -13,7 +14,7 @@ export const ART = { geo: {}, tex: {}, info: {} };
 const FILES = ['foreman', 'man', 'gore', 'carcass', 'mother', 'shift'];
 export const TEXTURES = ['foreman_c', 'foreman_n', 'foreman_o', 'foremant_c', 'foremant_n', 'foremant_o', 'man_c', 'man_n', 'man_o', 'manc_c', 'manc_n', 'manc_o', 'manw_c', 'manw_o', 'manb_c', 'manb_n', 'manb_o', 'gore_c', 'gore_n', 'gore_o', 'carcass_c', 'carcass_n', 'carcass_o', 'shift_c', 'shift_n', 'shift_o', ...['', 'd', 's', 'h'].flatMap((k) => ['c', 'n', 'o'].map((q) => `mother${k}_${q}`))];
 export const hasArt = (n) => !!ART.geo[n];
-export const LOWER = new WeakMap(); // a shape -> the light copy of it drawn from across a room (vis.js)
+export { LOWER };
 
 export function loadBodies() {
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), jobs = [];

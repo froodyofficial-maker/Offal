@@ -108,7 +108,7 @@ if (REMASTER) {
   player.torch.shadow.normalBias = 0.02;
   player.torch.shadow.radius = 3;
   player.torch.decay = 1; // gentler up close, the same reach: a wall at arm's length doesn't sear
-  player.torchGain = 0.2;
+  player.torchGain = 0.27;
   player.torch.map = torchCookie(); // the reflector's rings and the dirt on the lens, thrown on the walls
 }
 // the torch in your left hand (remastered); its light leaves from its lens
@@ -396,7 +396,7 @@ function loadFloor(depth, seed) {
   scene.fog.density = REMASTER ? 0.056 + D.fogBoost * 0.7 + Math.min(depth, 10) * 0.0022 : 0.085 + D.fogBoost + Math.min(depth, 10) * 0.003;
   // the hiring office is just an office: lit, clean, nothing wrong with it yet. The torch can stay off.
   G.officeLight ||= scene.add(new THREE.HemisphereLight(0xfff2dc, 0x5a5044, 0)) && scene.children[scene.children.length - 1];
-  G.officeLight.intensity = D.intro ? (REMASTER ? 1.3 : 3.2) : D.hall ? 2.2 : REMASTER ? 0.42 * (D.bright || 1) : 0; // (the remaster: never quite black. You can make out where the walls are; not what's by them)
+  G.officeLight.intensity = D.intro ? (REMASTER ? 1.3 : 3.2) : D.hall ? 2.2 : REMASTER ? 0.62 * (D.bright || 1) : 0; // (the remaster: never quite black. You can make out where the walls are; not what's by them)
   // (the factory floor: a faint fill, so the size of the place reads past the torch)
   G.officeLight.color.setHex(D.hall ? 0xb8c2cc : 0xfff2dc); G.officeLight.groundColor.setHex(D.hall ? 0x2a2a28 : 0x5a5044);
   if (REMASTER && !D.hall && !D.intro) { G.officeLight.color.setHex(G.info.lamp).lerp(_c1.setHex(0x5a6a80), 0.6); G.officeLight.groundColor.setHex(0x1c1a18); }
@@ -1575,7 +1575,7 @@ function throwBack(dt) {
   const { grid, W, H } = G.L;
   for (let t = 0.3; t < d; t += 0.3) { const x = ((_at.x + _dir.x * t) / 2) | 0, z = ((_at.z + _dir.z * t) / 2) | 0; if (x < 0 || z < 0 || x >= W || z >= H || !grid[z * W + x]) { d = t; break; } }
   bounce.userData.d = (bounce.userData.d ?? d) + (d - (bounce.userData.d ?? d)) * Math.min(1, dt * 12); d = bounce.userData.d;
-  for (const it of G.vis ? G.vis.heavy : []) if (!it.far) { const ex = it.p.x - _at.x, ez = it.p.z - _at.z, r = Math.hypot(ex, ez); if (r < d && (ex * _dir.x + ez * _dir.z) / Math.max(r, 0.01) > 0.9) d = Math.max(0.5, r); } // (and what stands in the beam)
+  for (const it of G.vis ? G.vis.heavy : []) if (it.body && !it.far) { const ex = it.p.x - _at.x, ez = it.p.z - _at.z, r = Math.hypot(ex, ez); if (r < d && (ex * _dir.x + ez * _dir.z) / Math.max(r, 0.01) > 0.9) d = Math.max(0.5, r); } // (and what stands in the beam)
   const on = player.torch.intensity; player.torch.intensity = on * Math.min(1.15, 0.5 + 0.14 * d);
   bounce.position.copy(_at).addScaledVector(_dir, Math.max(0.2, d - 0.55)); bounce.intensity = on * 0.085 / (1 + d * 0.22);
 }
@@ -1611,7 +1611,7 @@ function updateLamps(t) {
     }
     if (!l) { light.intensity = 0; return; }
     light.position.copy(l.pos);
-    light.intensity = l.on * (l.state === 'lift' ? 6 : l.state === 'oil' ? 9 : REMASTER ? 17 * (G.D.bright || 1) : 13);
+    light.intensity = l.on * (l.state === 'lift' ? 6 : l.state === 'oil' ? 9 : REMASTER ? 22 * (G.D.bright || 1) : 13);
     if (l.on > 0.5 && Math.hypot(l.pos.x - pp.x, l.pos.z - pp.z) < 3) player.lit = true;
   });
 }
@@ -1690,7 +1690,7 @@ function updateGame(dt, t) {
   player.update(dt, G);
   updateArea();
   throwBack(dt);
-  if (REMASTER && !G.areas) { G.vis ||= new Vis(G.L, G.B.group); G.vis.update(G.eye || camera); }
+  if (REMASTER) { G.vis ||= new Vis(G.L, G.B.group, !!G.areas); G.vis.update(G.eye || camera); }
   if (torchHand) torchHand.update(dt);
   if (motes) { camera.updateMatrixWorld(); motes.update(dt, camera, player.torch, renderer.getDrawingBufferSize(_buf).y * post.q.scale); }
   for (const h of G.hunters) h.update(dt, t);
