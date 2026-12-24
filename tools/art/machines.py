@@ -284,5 +284,84 @@ def toolchest():
     for i, h in enumerate((.10, .10, .13, .16, .18)): y = .84 - sum((.10, .10, .13, .16, .18)[:i]) - h / 2 - .01; m.box('red', .66, h - .012, .02, 0, y, .238, b=.005); m.box('chrome', .56, .016, .018, 0, y + h * .28, .252, b=.004)
     m.box('red', .72, .26, .40, 0, 1.0, -.02, b=.012); m.box('red', .72, .03, .40, 0, 1.14, -.02, b=.01); m.box('chrome', .06, .05, .02, 0, 1.09, .19, b=.004); m.tube('chrome', [(-.12, 1.16, -.02), (-.11, 1.20, -.02), (.11, 1.20, -.02), (.12, 1.16, -.02)], .008); m.tube('chrome', [(.36, .62, -.1), (.42, .64, -.1), (.42, .64, .1), (.36, .62, .1)], .010); return m
 
+# ---------- what a plant collects: wall and corner fittings, all of them within 0.32 m of the wall (nothing to walk into) ----------
+@model
+def extinguisher():
+    m = Model('extinguisher', False); m.lathe('red', [(0, 0), (.055, 0), (.066, .012), (.068, .05), (.068, .40), (.060, .44), (.035, .475), (.022, .485), (.022, .50), (0, .50)], 0, .78, .10, n=28); m.lathe('brass', [(.018, 0), (.020, .02), (.014, .05), (0, .05)], 0, 1.27, .10, n=16)
+    m.poly('black', [(-.02, 0), (.09, .015), (.09, .028), (-.02, .018)], .022, 0, 1.31, .10, b=.004); m.poly('black', [(-.02, 0), (.08, -.005), (.08, .008), (-.02, .014)], .022, 0, 1.29, .10, b=.004); m.tube('rubber', [(-.02, 1.30, .10), (-.09, 1.28, .11), (-.10, 1.12, .12), (-.085, .95, .125)], .009); m.lathe('black', [(.010, .1), (.020, 0), (.024, 0), (.013, .1)], -.085, .85, .125, n=14)
+    m.box('iron', .05, .5, .012, 0, 1.02, .012); [m.ring('iron', .071, .005, 0, y, .10, n=24, m=6) for y in (.88, 1.12)]; m.box('white', .085, .16, .002, 0, 1.0, .1685, b=0); m.box('red', .20, .28, .006, 0, 1.72, .006, b=.002); m.box('white', .16, .16, .002, 0, 1.75, .0105, b=0); return m
+@model
+def radiator():
+    m = Model('radiator', False); n = 11
+    for i in range(n):
+        x = (i - (n - 1) / 2) * .062
+        for z in (.075, .135, .195): m.tube('cream', [(x, .16, z), (x, .40, z), (x, .72, z)], .017, smooth=0, n=10)
+        for y in (.14, .74): m.lathe('cream', [(0, -.03), (.034, -.026), (.038, 0), (.034, .026), (0, .03)], x, y, .135, axis='x', n=14) if False else m.box('cream', .058, .07, .19, x, y, .135, b=.026)
+    for x in (-.31, .31): m.box('cream', .05, .11, .07, x, .055, .135, b=.012)
+    for y, z in ((.14, .135), (.74, .135)): m.cyl('brass', .018, .05, .37, y, z, axis='x', n=14)
+    m.tube('copper', [(.40, .14, .135), (.43, .14, .13), (.44, .10, .10), (.44, .01, .08)], .011); m.tube('copper', [(.40, .74, .135), (.45, .74, .12), (.47, .60, .06), (.47, .02, .05)], .011); m.cyl('black', .022, .04, .43, .19, .13, n=18); return m
+@model
+def conduit(): # up the wall from a switch box, across the ceiling corner
+    m = Model('conduit', False); m.box('ss', .13, .19, .07, 0, 1.35, .036, b=.008); m.box('ss', .115, .175, .008, 0, 1.35, .074, b=.003); m.box('black', .03, .055, .022, 0, 1.36, .086, b=.005); [m.cyl('ss', .005, .004, x, y, .079, axis='z', n=8, b=0) for x in (-.045, .045) for y in (1.275, 1.425)]
+    m.tube('ss', [(0, 1.44, .03), (0, 2.0, .03), (0, 2.90, .03)], .0125, smooth=0, n=12); m.cyl('ss', .019, .025, 0, 1.455, .03, n=6, b=.001); [(m.box('ss', .055, .018, .004, 0, y, .004, b=.001), m.ring('ss', .0145, .003, 0, y, .03, n=16, m=5)) for y in (1.9, 2.6)]; m.box('ss', .11, .11, .055, 0, 2.42, .03, b=.006); m.tube('ss', [(.055, 2.42, .03), (.4, 2.42, .03), (.92, 2.42, .03)], .0125, smooth=0, n=12); return m
+@model
+def wallfan(): # extract fan let into the wall
+    m = Model('wallfan', False); f = m.box('galv', .62, .62, .10, 0, 2.12, .05, b=.008); m.cut(f, m.cyl('galv', .255, .3, 0, 2.12, .05, axis='z', n=36, b=0)); m.lathe('galv', [(.255, 0), (.28, 0), (.27, .03), (.255, .03)], 0, 2.12, .10, axis='z', n=36); m.cyl('black', .26, .004, 0, 2.12, .008, axis='z', n=30, b=0); m.cyl('iron', .065, .09, 0, 2.12, .055, axis='z', n=22)
+    for i in range(4): m.box('iron', .19, .12, .006, *(0, 2.12, .05), b=.002, rz=i * 90 + 20, rx=0) if False else m.poly('iron', [(.05, -.03), (.235, -.075), (.24, .05), (.05, .03)], .006, 0, 2.12, .055 + i * .002, b=.001, rz=i * 90 + 20)
+    for r in (.08, .14, .20, .25): m.ring('ss', r, .0028, 0, 2.12, .125, axis='z', n=32, m=5)
+    for a in range(6): t = a * math.pi / 3; m.tube('ss', [(0, 2.12, .125), (math.cos(t) * .27, 2.12 + math.sin(t) * .27, .122)], .0035, smooth=0, n=5)
+    m.bolts('ss', [(x, 2.12 + y, .102) for x in (-.28, .28) for y in (-.28, .28)], r=.008); return m
+@model
+def cratestack(): # the plant's own crates, nested four high
+    m = Model('cratestack'); m.gore = lambda V: .30 + .25 * np.sin(V[:, 1] * 9) ** 2
+    for k in range(4):
+        y = .15 * k; q = (0, 1.5, -2, 3)[k]; m.at((0, .01, -.008, .015)[k], y, .17, q); c = m.box('blue' if k != 2 else 'red', .56, .20, .32, 0, .10, 0, b=.012); m.cut(c, m.box('blue', .52, .20, .28, 0, .115, 0, b=0), *[m.box('blue', .032, .055, .5, x, .10, 0, b=0) for x in np.arange(-.20, .21, .08)], *[m.box('blue', .9, .04, .10, 0, .155, 0, b=0)]); [m.box('blue' if k != 2 else 'red', .585, .018, .012, 0, .19, s * .163, b=.004) for s in (-1, 1)]; [m.box('blue' if k != 2 else 'red', .012, .018, .33, s * .287, .19, 0, b=.004) for s in (-1, 1)]
+    m.at(); return m
+@model
+def mopbucket():
+    m = Model('mopbucket'); m.M = m.M; m.lathe('yellow', [(0, .07), (.115, .07), (.125, .08), (.155, .34), (.168, .35), (.168, .36), (.150, .36), (.115, .095), (0, .095)], 0, 0, .18, n=28, b=0); m.cyl('water', .135, .006, 0, .24, .18, n=26, b=0); [(m.cyl('rubber', .026, .02, x, .027, z, axis='x', n=16), m.cyl('iron', .008, .04, x, .06, z, n=8)) for x in (-.09, .09) for z in (.09, .27)]
+    m.box('ss', .20, .012, .13, 0, .385, .18, b=.003); [m.box('ss', .20, .09, .006, 0, .345, .18 + s * .06, b=.002, rx=s * -18) for s in (-1, 1)]; m.tube('ss', [(-.165, .35, .18), (-.13, .50, .20), (0, .56, .22), (.13, .50, .20), (.165, .35, .18)], .005, n=6)
+    m.tube('wood', [(.20, .10, .24), (.13, .95, .12), (.075, 1.62, .03)], .013, smooth=0, n=10); [m.tube('white', [(.20 + math.cos(a) * .012, .13, .24 + math.sin(a) * .012), (.20 + math.cos(a) * .05, .07, .24 + math.sin(a) * .04), (.20 + math.cos(a) * (.07 + .02 * (i % 3)), .012, .24 + math.sin(a) * .055)], .0065, n=5, smooth=3) for i, a in enumerate(np.arange(22) * .2856)]; return m
+@model
+def knifeboard(): # knives, a saw, a steel, on their hooks. One is missing
+    m = Model('knifeboard', False); m.gore = lambda V: .12 + .5 * (V[:, 1] < 1.45); m.box('wood', .95, .58, .024, 0, 1.55, .013, b=.004); m.box('ss', .88, .03, .012, 0, 1.74, .031, b=.003); m.bolts('ss', [(x, y, .026) for x in (-.44, .44) for y in (1.30, 1.80)], r=.007)
+    def knife(x, L, w, curve=.0): m.poly('ss', [(-w / 2, 0), (w / 2, 0), (w / 2 - curve, -L * .7), (-w / 2 + w * .25, -L), (-w / 2, -L * .8)], .003, x, 1.63, .042, b=.001); m.poly('black', [(-.012, 0), (.014, 0), (.016, .05), (.011, .11), (-.013, .115), (-.011, .05)], .020, x, 1.63, .042, b=.005); [m.cyl('brass', .003, .022, x, 1.655 + k * .035, .042, axis='z', n=8, b=0) for k in range(2)]
+    knife(-.38, .19, .045); knife(-.27, .27, .035, .008); knife(-.06, .16, .028, .006)
+    m.poly('ss', [(-.055, 0), (.055, 0), (.055, -.20), (-.055, -.21)], .005, .07, 1.62, .042, b=.0015); m.poly('black', [(-.013, 0), (.013, 0), (.015, .11), (-.015, .11)], .022, .07, 1.62, .042, b=.005)
+    m.cyl('ss', .0055, .28, .18, 1.52, .042, n=10); m.cyl('black', .013, .11, .18, 1.71, .042, n=14, b=.004); m.cyl('ss', .024, .006, .18, 1.655, .042, n=16)
+    m.tube('ss', [(.27, 1.70, .042), (.29, 1.76, .042), (.42, 1.76, .042), (.44, 1.70, .042), (.44, 1.36, .042)], .006, n=8, smooth=3); m.box('ss', .003, .36, .016, .272, 1.53, .042, b=0); m.box('ss', .17, .012, .014, .355, 1.35, .042, b=.002); m.poly('wood', [(-.02, 0), (.02, 0), (.026, .05), (.018, .11), (-.02, .11), (-.012, .05)], .024, .275, 1.70, .042, b=.006); return m
+@model
+def wallshelf():
+    m = Model('wallshelf', False); m.box('galv', .92, .016, .24, 0, 1.52, .13, b=.004); m.box('galv', .92, .05, .008, 0, 1.545, .012, b=.002); [m.poly('iron', [(0, 0), (.20, 0), (.20, -.012), (.02, -.17), (0, -.17)], .012, x, 1.51, .012, ry=-90) for x in (-.34, .34)]
+    P = [(-.36, .055, .15, 'cream'), (-.23, .055, .15, 'red'), (-.09, .075, .19, 'galv'), (.09, .04, .22, 'white'), (.19, .04, .22, 'white'), (.33, .07, .12, 'blue')]
+    for x, r, h, f in P: m.lathe(f, [(0, 0), (r, 0), (r, .004), (r - .002, .010), (r - .002, h - .010), (r, h - .004), (r, h), (r - .006, h), (r - .006, h - .006), (0, h - .006)] if f != 'white' else [(0, 0), (r, .004), (r, h * .7), (r * .45, h * .86), (r * .38, h * .88), (r * .38, h), (0, h)], x, 1.528, .13 + (r - .055) * .3, n=22)
+    m.tube('rubber', [(.46, 1.50, .2), (.48, 1.2, .16), (.44, .95, .17), (.47, .85, .14)], .008, n=6); return m
+@model
+def duct(): # 1.2 m of square duct along x, its middle at y 0
+    m = Model('duct', False); m.box('galv', 1.2, .34, .40, 0, 0, 0, b=.004); [m.box('galv', .03, .39, .45, s * .585, 0, 0, b=.003) for s in (-1, 1)]; [m.box('galv', .012, .345, .405, x, 0, 0, b=.001) for x in (-.3, 0, .3)]; m.bolts('iron', [(s * .567, y, z) for s in (-1, 1) for y in (-.18, .18) for z in (-.21, .21)], axis='x', r=.007); [m.tube('ss', [(0, .17, z), (0, .52, z)], .005, smooth=0, n=6) for z in (-.23, .23)]; m.box('ss', .04, .012, .50, 0, -.178, 0, b=.002); [m.tube('ss', [(0, -.178, z), (0, .2, z)], .005, smooth=0, n=6) for z in (-.23, .23)]; return m
+@model
+def ductgrille(): m = Model('ductgrille', False); f = m.box('galv', .44, .04, .34, 0, -.185, 0, b=.004); m.cut(f, m.box('galv', .37, .2, .27, 0, -.185, 0, b=0)); m.box('black', .37, .004, .27, 0, -.172, 0, b=0); [m.box('galv', .37, .004, .030, 0, -.19, z, b=.001, rx=35) for z in np.arange(-.115, .13, .0385)]; return m
+@model
+def floordrain(): m = Model('floordrain', False); f = m.box('ss', .42, .014, .42, 0, .005, 0, b=.003); m.gore = lambda V: .55 + 0 * V[:, 0]; m.cut(f, *[m.box('ss', .34, .1, .014, 0, .005, z, b=0) for z in np.arange(-.15, .16, .03)]); m.box('black', .36, .002, .36, 0, .0005, 0, b=0); return m
+@model
+def noticeframe(): m = Model('noticeframe', False); f = m.box('iron', .62, .82, .022, 0, 1.6, .012, b=.004); m.cut(f, m.box('iron', .56, .76, .1, 0, 1.6, .012, b=0)); m.bolts('ss', [(x, y, .024) for x in (-.295, .295) for y in (1.22, 1.98)], r=.005, h=.003); return m
+@model
+def stunbox(): # the knocking pen: 1.0 wide, 2.0 long, heavy plate, a guillotine door, the side that drops
+    m = Model('stunbox'); m.gore = lambda V: np.exp(-((V[:, 2] - .8) / .4) ** 2) * .45 + np.exp(-((V[:, 1] - .3) / .4) ** 2) * .2
+    for s in (-1, 1):
+        m.box('grey', .05, 1.42, 1.96, s * .46, .85, 0, b=.008); [m.box('grey', .06, 1.42, .07, s * .505, .85, z, b=.006) for z in (-.9, -.3, .3, .9)]; [m.box('grey', .05, .07, 1.96, s * .505, y, 0, b=.006) for y in (.2, .85, 1.5)]; m.bolts('iron', [(s * .54, y, z) for y in (.2, .85, 1.5) for z in (-.9, -.3, .3, .9)], axis='x', r=.014)
+        for z in (-1.02, 1.02): m.box('yellow', .10, 2.42, .10, s * .47, 1.21, z, b=.006); m.box('iron', .20, .016, .20, s * .47, .008, z)
+        m.tube('pipe', [(s * .46, 1.62, -.95), (s * .46, 1.62, .95)], .024, smooth=0, n=12)
+    for z in (-1.02, 1.02): m.box('yellow', 1.04, .10, .10, 0, 2.38, z, b=.006); m.lathe('iron', [(.03, -.02), (.09, -.02), (.075, -.008), (.075, .008), (.09, .02), (.03, .02)], 0, 2.27, z, axis='x', n=26); m.tube('ss', [(0, 2.35, z - .0), (0, 1.8, z)], .006, smooth=0, n=6)
+    m.box('iron', .86, 1.3, .035, 0, 1.12, -1.02, b=.006); [m.box('iron', .86, .06, .05, 0, y, -1.02) for y in (.55, 1.1, 1.7)]; m.box('iron', .90, .04, 1.96, 0, .10, 0, b=.004); [m.box('iron', .90, .012, .03, 0, .125, z, b=.002) for z in np.arange(-.9, .91, .15)]
+    y = m.poly('iron', [(-.44, 0), (.44, 0), (.44, .75), (.15, .75), (.13, .30), (-.13, .30), (-.15, .75), (-.44, .75)], .04, 0, .72, 1.02, b=.006); m.tube('rubber', [(.47, 2.3, 1.08), (.60, 1.9, 1.10), (.56, 1.4, 1.12), (.62, 1.0, 1.1)], .012); m.box('ss', .09, .15, .07, .62, .95, 1.1, b=.01); return m
+@model
+def trolleycart(): # a meat dolly: stainless tub on four castors
+    m = Model('trolleycart'); m.gore = lambda V: np.exp(-((V[:, 1] - .82) / .2) ** 2) * .6; t = m.box('ss', .82, .52, .62, 0, .58, 0, b=.05, taper=(1.1, 1.1)); m.cut(t, m.box('ss', .76, .52, .56, 0, .62, 0, b=0, taper=(1.12, 1.12))); m.box('ss', .70, .05, .50, 0, .30, 0)
+    m.tube('ss', [(-.45, .84, -.34), (.45, .84, -.34), (.45, .84, .34), (-.45, .84, .34), (-.45, .84, -.34)], .014, smooth=0, n=10); m.tube('ss', [(.45, .84, -.22), (.56, .95, -.20), (.58, .98, 0), (.56, .95, .20), (.45, .84, .22)], .013)
+    for x in (-.28, .28):
+        for z in (-.19, .19): m.box('ss', .06, .012, .06, x, .268, z); [m.box('ss', .055, .17, .005, x, .185, z + d, b=.002) for d in (-.024, .024)]; m.cyl('rubber', .078, .034, x, .078, z, axis='z', n=26, b=.009); m.cyl('ss', .034, .04, x, .078, z, axis='z', n=18)
+    return m
+
 if __name__ == '__main__':
     want = sys.argv[2:] or list(ALL); write(sys.argv[1], [ALL[n]() for n in want])

@@ -7,4 +7,5 @@ for f in sys.argv[2:]:
         a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; n = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[a['type']]; t = np.dtype(CT[a['componentType']]); st = v.get('byteStride', t.itemsize * n); raw = np.frombuffer(B, np.uint8, v['byteLength'], v['byteOffset'])
         q = np.lib.stride_tricks.as_strided(raw, (a['count'], n * t.itemsize), (st, 1)).copy().view(t).reshape(a['count'], n); return q / 127. if t == np.int8 else q
     for m in j['meshes']: p = m['primitives'][0]; M[m['name']] = {**{k: rd(i).astype(np.float32) for k, i in p['attributes'].items()}, 'index': rd(p['indices']).reshape(-1, 3)}
+for m in M.values(): m.pop('TEXCOORD_0'); m['COLOR_0'] = np.concatenate([np.round(m['COLOR_0'][:, :3] * 255), np.zeros((len(m['COLOR_0']), 1))], 1).astype(np.uint8) # nothing is unwrapped, and a byte is enough for wear
 glb.write(sys.argv[1], M); print(len(M), 'meshes')

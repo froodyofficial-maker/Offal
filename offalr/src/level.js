@@ -9,6 +9,7 @@ import * as P from './props.js';
 import * as P2 from './props2.js';
 import * as P3 from './props3.js';
 import * as Farm from './farm.js';
+import { machine, hasMachine } from './machines.js';
 import { themeMaterials, stairMaterials, sectionFloors, TEX } from './textures.js';
 import { dressArchitecture } from './arch.js';
 import { dressHall } from './hall.js';
@@ -1197,8 +1198,8 @@ export function buildLevel(L, mats) {
         const kb = inner.find(([x, y]) => canBlock(x, y));
         if (kb) {
           const [x, y] = kb, cx = tileCenter(x), cz = tileCenter(y); blockTile(x, y);
-          const box = new THREE.Group();
-          for (const [w2, h2, d2, px, py, pz] of [[1.7, 1.3, 0.06, 0, 0.65, -0.45], [1.7, 1.3, 0.06, 0, 0.65, 0.45], [0.06, 1.3, 0.96, -0.85, 0.65, 0], [1.7, 0.06, 0.96, 0, 0.03, 0]]) { const pnl = P.mesh(new THREE.BoxGeometry(w2, h2, d2), mats.rust[1] || steelM); pnl.position.set(px, py, pz); box.add(pnl); }
+          const box = new THREE.Group(), real = hasMachine('stunbox'); if (real) { const q = machine(mats, 'stunbox'); q.rotation.y = Math.PI / 2; box.add(q); }
+          if (!real) for (const [w2, h2, d2, px, py, pz] of [[1.7, 1.3, 0.06, 0, 0.65, -0.45], [1.7, 1.3, 0.06, 0, 0.65, 0.45], [0.06, 1.3, 0.96, -0.85, 0.65, 0], [1.7, 0.06, 0.96, 0, 0.03, 0]]) { const pnl = P.mesh(new THREE.BoxGeometry(w2, h2, d2), mats.rust[1] || steelM); pnl.position.set(px, py, pz); box.add(pnl); }
           add(box, cx, cz, along ? 0 : Math.PI / 2);
           collider(cx - 0.9, cz - 0.9, cx + 0.9, cz + 0.9);
           group.add(P.decal(mats.pool[0], 1.8, cx + 0.6, cz, rng() * 6));
@@ -1475,6 +1476,9 @@ export function buildLevel(L, mats) {
     }
     return null;
   };
+
+  // every stretch of wall still bare, for the dressing (dress.js): nothing is taken off the list
+  out.freeWalls = () => { const l = []; for (const [x, y, ri] of freeTiles) if (!used.has(x + ',' + y)) for (const s of wallSides(x, y)) if (!used.has(x + ',' + y + 'L' + s)) { l.push([x, y, s, ri]); break; } return l; };
 
   // batteries and adrenaline
   const pickup = (type) => {

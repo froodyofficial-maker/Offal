@@ -14,6 +14,7 @@ import { Vis } from './vis.js';
 import { Mother } from './mother.js';
 import { PlayDead } from './dead.js';
 import { Shift } from './workers.js';
+import { dressFloor } from './dress.js';
 import { Shard } from './shard.js';
 import { mic } from './mic.js';
 import { detectTier, resolveGfx, applyGfx, renderScale, DynRes, Refresh, PRESETS, OPTS, LOAD_TIME } from './gfx.js';
@@ -383,6 +384,7 @@ function loadFloor(depth, seed) {
   G.puzzles = new Puzzles(G, D.puzzles, seed + 17);
   G.drops = []; G.sel = 0;
   placeLoot(depth, seed);
+  if (REMASTER) THREE.ownRandom(() => dressFloor(L, B, mats, D));
   if (G.dead) G.dead.reset(B);
   scene.add(B.group);
   // each kind of floor brings its own light and colour (overtime picks kinds at random)
@@ -1574,7 +1576,7 @@ function throwBack(dt) {
   for (let t = 0.3; t < d; t += 0.3) { const x = ((_at.x + _dir.x * t) / 2) | 0, z = ((_at.z + _dir.z * t) / 2) | 0; if (x < 0 || z < 0 || x >= W || z >= H || !grid[z * W + x]) { d = t; break; } }
   bounce.userData.d = (bounce.userData.d ?? d) + (d - (bounce.userData.d ?? d)) * Math.min(1, dt * 12); d = bounce.userData.d;
   for (const it of G.vis ? G.vis.heavy : []) if (!it.far) { const ex = it.p.x - _at.x, ez = it.p.z - _at.z, r = Math.hypot(ex, ez); if (r < d && (ex * _dir.x + ez * _dir.z) / Math.max(r, 0.01) > 0.9) d = Math.max(0.5, r); } // (and what stands in the beam)
-  const on = player.torch.intensity; player.torch.intensity = on * Math.min(1.2, 0.24 + 0.2 * d);
+  const on = player.torch.intensity; player.torch.intensity = on * Math.min(1.15, 0.5 + 0.14 * d);
   bounce.position.copy(_at).addScaledVector(_dir, Math.max(0.2, d - 0.55)); bounce.intensity = on * 0.085 / (1 + d * 0.22);
 }
 const _fwd = new THREE.Vector3();

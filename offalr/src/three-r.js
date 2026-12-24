@@ -38,6 +38,10 @@ export const REMASTERED = (() => {
   } catch { return true; }
 })();
 
+// a torch held at arm's length from something doesn't burn it white: your eyes would have stopped down. The spot's
+// falloff starts a couple of metres out
+if (REMASTERED) T.ShaderChunk.lights_pars_begin = T.ShaderChunk.lights_pars_begin.replace('getDistanceAttenuation( lightDistance, spotLight.distance, spotLight.decay )', 'getDistanceAttenuation( max( lightDistance, 2.4 ), spotLight.distance, spotLight.decay )');
+
 // fog: the remaster's exposure and gamma would lift the last 0.3% the fog leaves of a far wall into sight, and rooms
 // would pop at the far plane (read as textures vanishing). The fog closes to solid black by 2.35 / density
 if (REMASTERED) T.ShaderChunk.fog_fragment = T.ShaderChunk.fog_fragment.replace(

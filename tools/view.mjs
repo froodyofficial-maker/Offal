@@ -7,10 +7,10 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => (m.type() === 'error' || /^>/.test(m.text())) && console.log(m.text().slice(0, 500)));
 await p.goto('http://localhost:8090/offalr/?gfx=high&dyn=0'); await p.waitForFunction(() => window.__offal, null, { timeout: 60000 });
 await p.evaluate(async ({ code, W, H, d, y, az, amb }) => {
-  const I = (n) => import('/offalr/src/' + n + '.js'), [THREE, P, P2, P3, B, F, K, R, S] = await Promise.all(['three-r', 'props', 'props2', 'props3', 'bodies', 'foreman', 'cutkit', 'rng', 'surf'].map(I)), o = window.__offal, mats = o.mats, rng = R.makeRng(5);
+  const I = (n) => import('/offalr/src/' + n + '.js'), [THREE, P, P2, P3, B, F, K, R, S, X] = await Promise.all(['three-r', 'props', 'props2', 'props3', 'bodies', 'foreman', 'cutkit', 'rng', 'surf', 'machines'].map(I)), o = window.__offal, mats = o.mats, rng = R.makeRng(5);
   window.requestAnimationFrame = () => 0;
   const row = (...l) => { const g = new THREE.Group(); l.forEach((x, i) => { const h = new THREE.Group(); h.add(x); h.position.x = (i - (l.length - 1) / 2) * 1.3; g.add(h); }); return g; }, frozen = (b) => { B.freeze(b); return b.root; };
-  let obj = await new Function('THREE', 'P', 'P2', 'P3', 'B', 'F', 'K', 'S', 'o', 'mats', 'rng', 'row', 'frozen', 'return (async () => (' + code + '))()')(THREE, P, P2, P3, B, F, K, S, o, mats, rng, row, frozen);
+  let obj = await new Function('THREE', 'P', 'P2', 'P3', 'B', 'F', 'K', 'S', 'X', 'o', 'mats', 'rng', 'row', 'frozen', 'return (async () => (' + code + '))()')(THREE, P, P2, P3, B, F, K, S, X, o, mats, rng, row, frozen);
   if (Array.isArray(obj)) obj = row(...obj);
   (await I('detail')).upgradeTree(obj); await S.surfReady();
   const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.domElement.style.cssText = 'position:fixed;left:0;top:0;z-index:99999'; document.body.appendChild(r.domElement);
