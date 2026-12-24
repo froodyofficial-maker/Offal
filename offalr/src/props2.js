@@ -1,6 +1,9 @@
 // Props for the floors that aren't the meatworks: the hospital wing (morgue), the offices, the drains and the
 // deep freeze. Built from boxes and cylinders like everything else; materials are made the first time they're needed.
 import * as THREE from 'three';
+import { hard } from './hard.js';
+import { machine, hasMachine } from './machines.js';
+import { goreAt, ART } from './bodies.js';
 import { model } from './assets.js';
 import { patchWet } from './wet.js';
 import { keepsakeModel } from './keepsakes3d.js';
@@ -15,26 +18,26 @@ function M(mats) {
   if (mats.p2) return mats.p2;
   const tex = (w, h, draw) => { const { c, g } = canvas(w, h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const p = {
-    porcelain: phong({ color: 0xd8d6cc, shininess: 120, specular: 0x666666 }),
-    chrome: phong({ color: 0xa8b0b4, shininess: 140, specular: 0xaaaaaa }),
-    greenMetal: phong({ color: 0x5e7262, shininess: 40, specular: 0x222222 }),
-    beigeMetal: phong({ color: 0x8e8670, shininess: 30, specular: 0x222222 }),
-    wood: phong({ color: 0x5a3a20, shininess: 20, specular: 0x111111 }),
-    plastic: phong({ color: 0xb8b09a, shininess: 30, specular: 0x222222 }),
-    black: phong({ color: 0x141414, shininess: 40, specular: 0x222222 }),
+    porcelain: hard('enamel', 0xb4b0a4, { gore: 0.1 }, () => phong({ color: 0xd8d6cc, shininess: 120, specular: 0x666666 })),
+    chrome: hard('steel', 0x9aa0a2, { rough: 0.2 }, () => phong({ color: 0xa8b0b4, shininess: 140, specular: 0xaaaaaa })),
+    greenMetal: hard('paint', 0x4e6252, {}, () => phong({ color: 0x5e7262, shininess: 40, specular: 0x222222 })),
+    beigeMetal: hard('paint', 0x787058, {}, () => phong({ color: 0x8e8670, shininess: 30, specular: 0x222222 })),
+    wood: hard('wood', 0x4a3220, {}, () => phong({ color: 0x5a3a20, shininess: 20, specular: 0x111111 })),
+    plastic: hard('plastic', 0x8e8874, {}, () => phong({ color: 0xb8b09a, shininess: 30, specular: 0x222222 })),
+    black: hard('plastic', 0x161615, {}, () => phong({ color: 0x141414, shininess: 40, specular: 0x222222 })),
     fabric: phong({ color: 0x4a5464, shininess: 4 }),
     chairFabric: phong({ color: 0x3a2e2a, shininess: 4 }),
     curtain: phong({ color: 0x8aa294, side: THREE.DoubleSide, shininess: 6, transparent: true, opacity: 0.92 }),
     paper: phong({ color: 0xd8d2c0, side: THREE.DoubleSide, shininess: 2 }),
     glass: phong({ color: 0x9ab0a8, transparent: true, opacity: 0.35, shininess: 120, specular: 0x888888, depthWrite: false }),
-    formalin: phong({ color: 0xb0a860, transparent: true, opacity: 0.55, shininess: 100, depthWrite: false }),
-    rackOrange: phong({ color: 0xb0561a, shininess: 30, specular: 0x222222 }),
-    rackBlue: phong({ color: 0x1e3a6a, shininess: 30, specular: 0x222222 }),
+    formalin: phong({ color: 0x9a8a48, transparent: true, opacity: 0.34, shininess: 100, depthWrite: false }),
+    rackOrange: hard('paint', 0x8a3c12, { wear: 1.15 }, () => phong({ color: 0xb0561a, shininess: 30, specular: 0x222222 })),
+    rackBlue: hard('paint', 0x1a3054, { wear: 1.15 }, () => phong({ color: 0x1e3a6a, shininess: 30, specular: 0x222222 })),
     cardboard: phong({ color: 0x8a6a42, shininess: 4 }),
     wrap: phong({ color: 0xd8dce0, transparent: true, opacity: 0.8, shininess: 110, specular: 0x999999 }),
     ice: phong({ color: 0xd8eef8, transparent: true, opacity: 0.75, shininess: 140, specular: 0xffffff }),
-    yellow: phong({ color: 0xc89a1a, shininess: 40, specular: 0x333333 }),
-    pipe: phong({ color: 0x3a3a30, shininess: 50, specular: 0x333333 }),
+    yellow: hard('paint', 0xa87c14, { wear: 1.2 }, () => phong({ color: 0xc89a1a, shininess: 40, specular: 0x333333 })),
+    pipe: hard('iron', 0x3a3a32, { rust: 0.6 }, () => phong({ color: 0x3a3a30, shininess: 50, specular: 0x333333 })),
     slime: phong({ color: 0x1e2a10, shininess: 120, specular: 0x445533 }),
     rag: phong({ color: 0x4a3e30, shininess: 4 }),
     screen: new THREE.MeshBasicMaterial({ color: 0x0a120c }),
@@ -103,6 +106,7 @@ export function instrumentCart(mats, rng) {
 // against a wall: origin at the wall, facing +Z
 export function sink(mats, rng) {
   const m = M(mats), g = g0();
+  if (hasMachine('sink')) { g.add(machine(mats, 'sink')); g.add(at(mesh(box(0.43, 0.58, 0.008), (mats.mirrorGlass ||= new THREE.MeshStandardMaterial({ color: 0x3c4244, roughness: 0.12, metalness: 1, envMapIntensity: 1.3 })), false), 0, 1.52, 0.012)); if (rng() < 0.5) { const crack = mesh(box(0.003, 0.5, 0.01), m.black, false); crack.rotation.z = 0.6; g.add(at(crack, 0.05, 1.52, 0.013)); } return g; }
   const basin = mesh(box(0.55, 0.18, 0.42), m.porcelain);
   g.add(at(basin, 0, 0.82, 0.24));
   g.add(at(mesh(box(0.45, 0.02, 0.32), phong({ color: 0x3a1010, shininess: 90 }), false), 0, 0.915, 0.25)); // what's in it
@@ -177,6 +181,11 @@ export function hospitalBed(mats, rng) {
 // specimen jars on a shelf: things kept in fluid that should not have been kept
 export function specimenShelf(mats, rng) {
   const m = M(mats), g = g0();
+  if (hasMachine('cabinet')) { // jars: ground glass, yellow spirit, and a part of somebody in each
+    g.add(machine(mats, 'cabinet')); const jar = geo('jarg', () => new THREE.LatheGeometry([[0, 0], [0.074, 0], [0.08, 0.008], [0.08, 0.8], [0.066, 0.9], [0.066, 0.94], [0.076, 0.95], [0.076, 1]].map(([r, y]) => new THREE.Vector2(r, y)), 28)), K = ['heart', 'kidney', 'liver', 'lung', 'brain', 'stomach', 'chunk1', 'heart'];
+    for (const y of [0.08, 0.51, 1.11, 1.51]) for (let i = 0; i < 4; i++) { if (rng() < 0.2) continue; const h = 0.2 + rng() * 0.1, x = -0.5 + i * 0.33, z = 0.18; const j = mesh(jar, m.glass, false); j.scale.y = h; j.renderOrder = 3; g.add(at(j, x, y, z)); const l = mesh(cyl(0.074, 0.074, 1, 24), m.formalin, false); l.scale.y = h * 0.82; l.renderOrder = 2; g.add(at(l, x, y + h * 0.42, z)); const k = THREE.gore.less ? null : goreAt(mats, K[(rng() * 8) | 0], 0.5); if (k) g.add(at(k, x, y + h * 0.4, z, rng() * 6)); g.add(at(mesh(cyl(0.079, 0.079, 0.018, 24), m.black, false), x, y + h + 0.006, z)); g.add(at(mesh(box(0.06, 0.04, 0.002), m.paper, false), x, y + h * 0.4, z + 0.081)); }
+    return g;
+  }
   for (const y of [0.5, 1.1, 1.7]) g.add(at(mesh(box(1.4, 0.03, 0.35), m.greenMetal), 0, y, 0.18));
   for (const sx of [-1, 1]) g.add(at(mesh(box(0.03, 1.9, 0.35), m.greenMetal), sx * 0.7, 0.95, 0.18));
   for (const y of [0.5, 1.1, 1.7]) for (let i = 0; i < 4; i++) {
@@ -597,6 +606,7 @@ function F(mats) {
 // origin at the floor, centred; runs along x, len long
 export function conveyor(mats, rng, len = 3.6) {
   const f = F(mats), g = g0();
+  if (hasMachine('conveyor')) { const c = machine(mats, 'conveyor'); c.scale.x = len / 3.6; g.add(c); } else {
   for (const sz of [-1, 1]) g.add(atr(mesh(box(len, 0.12, 0.05), f.frame), 0, 0.82, sz * 0.36)); // side rails
   for (let x = -len / 2 + 0.25; x <= len / 2 - 0.2; x += 1.1) for (const sz of [-1, 1]) g.add(atr(mesh(box(0.06, 0.8, 0.06), f.frame), x, 0.4, sz * 0.32)); // legs
   g.add(atr(mesh(box(len - 0.1, 0.03, 0.6), f.belt), 0, 0.86, 0));
@@ -624,6 +634,7 @@ export function conveyor(mats, rng, len = 3.6) {
   g.add(atr(mesh(cyl(0.05, 0.05, 0.015, 14), mats.darkMetal), ex, 1.15, -0.375, Math.PI / 2));
   g.add(atr(mesh(cyl(0.045, 0.035, 0.04, 14), f.red), ex, 1.15, -0.35, Math.PI / 2));
   g.add(atr(mesh(cyl(0.012, 0.012, 0.1, 6), f.hose), ex, 1.0, -0.46)); // the cable down the post
+  }
   // what's on it: cuts and offcuts, left where the line stopped
   for (let x = -len / 2 + 0.4; x < len / 2 - 0.3; x += 0.35 + rng() * 0.5) {
     if (rng() < 0.25) continue;
@@ -655,6 +666,14 @@ export function bandsaw(mats, rng) {
 // the mincer: a hopper you could fit a man in, the auger body, and a tub of what came out
 export function mincer(mats, rng) {
   const f = F(mats), g = g0();
+  if (hasMachine('mincer')) {
+    g.add(machine(mats, 'mincer')); g.add(atr(mesh(cyl(0.32, 0.28, 0.35, 24), (mats.tub ||= hard('plastic', 0x24405c, { gore: 0.35 }, () => null))), 1.35, 0.18, 0));
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, c = goreAt(mats, 'chunk' + (i % 4), 1.15 + (i % 3) * 0.2); if (c) g.add(atr(c, Math.cos(a) * (0.1 + (i % 4) * 0.12), 1.5 + (i % 2) * 0.05, Math.sin(a) * (0.08 + (i % 3) * 0.12), i, a, i * 2)); }
+    THREE.ownRandom(() => { for (let i = 0; i < 26; i++) { const r = 0.02 + Math.random() * 0.11, a = Math.random() * 6.3, y = 0.7 + Math.cos(a) * r, z = Math.sin(a) * r, l = 0.05 + Math.random() * 0.34; const t = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(1.14, y, z), new THREE.Vector3(1.19 + Math.random() * 0.03, y - 0.01, z), new THREE.Vector3(1.22 + Math.random() * 0.05, y - l * 0.5, z + (Math.random() - 0.5) * 0.03), new THREE.Vector3(1.23 + Math.random() * 0.06, Math.max(0.36, y - l), z + (Math.random() - 0.5) * 0.05)]), 8, 0.0085, 5), f.mince, false); g.add(t); } });
+    g.add(atr(mesh(cyl(0.29, 0.29, 0.05, 24), f.mince), 1.35, 0.33, 0));
+    if (rng() < 0.6) { const arm = severedArm(mats, rng); arm.position.set(0.1, 1.62, 0.1); arm.rotation.z = 2.2; arm.visible = !THREE.gore.less; g.add(arm); }
+    g.add(decal(mats.pool[(rng() * 3) | 0], 1.8, 1.0, 0, rng() * 6)); return g;
+  }
   g.add(atr(mesh(box(1.1, 1.0, 0.9), f.ss), 0, 0.5, 0)); // body
   const hop = mesh(cyl(0.75, 0.3, 0.9, 4), f.ss); g.add(atr(hop, 0, 1.45, 0, 0, Math.PI / 4)); // hopper
   g.add(atr(mesh(box(1.0, 0.05, 1.0), f.mince), 0, 1.86, 0)); // what's still in it
@@ -694,6 +713,7 @@ export function packTable(mats, rng) {
 // wash-down: a long trough with taps, a hose on its reel, white aprons and boots on pegs. Against a wall, facing +z
 export function washStation(mats, rng) {
   const f = F(mats), g = g0();
+  if (hasMachine('washtrough')) g.add(machine(mats, 'washtrough')); else {
   g.add(atr(mesh(box(1.8, 0.35, 0.5), f.ss), 0, 0.75, 0.3)); // trough
   g.add(atr(mesh(box(1.7, 0.02, 0.4), phong({ color: 0x3a0806, shininess: 100, specular: 0x552222 })), 0, 0.88, 0.3)); // the water in it
   for (let i = 0; i < 3; i++) { const t = mesh(cyl(0.015, 0.015, 0.25, 6), mats.steel); g.add(atr(t, -0.6 + i * 0.6, 1.1, 0.12, Math.PI / 2)); }
@@ -703,10 +723,16 @@ export function washStation(mats, rng) {
   g.add(atr(mesh(cyl(0.08, 0.08, 0.1, 10), mats.steel), 1.25, 1.2, 0.05, Math.PI / 2));
   const hose = mesh(geo('hosedrop', () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(1.25, 0.98, 0.1), new THREE.Vector3(1.3, 0.4, 0.3), new THREE.Vector3(1.1, 0.03, 0.8), new THREE.Vector3(0.6, 0.03, 1.1), new THREE.Vector3(0.2, 0.03, 0.9)]), 30, 0.025, 6, false)), f.hose);
   g.add(hose);
+  }
   // aprons and boots on pegs, as if their owners will be back
   for (let i = 0; i < 3; i++) {
     const x = -1.5 - i * 0.45;
     g.add(atr(mesh(cyl(0.012, 0.012, 0.12, 6), mats.steel), x, 1.7, 0.06, Math.PI / 2));
+    if (THREE.REMASTERED && ART.geo['man.boot']) { // the apron off its hook: folds falling from one point; the boots under it, one of them on its side
+      const ap = mesh(geo('hungapron' + (i % 2), () => { const q = new THREE.PlaneGeometry(1, 1, 26, 26), p = q.attributes.position; for (let k = 0; k < p.count; k++) { const u = p.getX(k), v = 0.5 - p.getY(k), wd = 0.05 + 0.44 * Math.min(1, v * 1.7) ** 0.7, fo = Math.sin(u * 17 + i * 2 + v * 1.5) * 0.028 * (0.35 + v) + Math.sin(u * 7 + v * 5) * 0.014; p.setXYZ(k, u * wd + Math.sin(v * 4) * 0.012, -v * 0.98 + Math.cos(u * 9) * 0.02 * v, 0.035 + fo + v * 0.03); } q.computeVertexNormals(); return q; }), (mats.hungApron ||= hard('rubber', 0x6e6a5c, { gore: 0.52, rough: 0.5, side: THREE.DoubleSide }, () => f.rubber)));
+      g.add(atr(ap, x, 1.7, 0.03, 0, 0, (rng() - 0.5) * 0.06)); rng(); const boot = (mats.gumboot ||= hard('rubber', 0x5a574c, { gore: 0.4, rough: 0.42 }, () => f.rubber)); for (const bx of [-0.07, 0.07]) { const b = mesh(ART.geo['man.boot'], boot); const fell = i === 1 && bx > 0; g.add(fell ? atr(b, x + bx + 0.1, 0.06, 0.3, 0, 0.5, 1.5) : atr(b, x + bx, 0.42, 0.18, 0, bx * 1.5, 0)); }
+      continue;
+    }
     const ap = mesh(box(0.38, 0.85, 0.02), f.rubber); g.add(atr(ap, x, 1.25, 0.08, 0, 0, (rng() - 0.5) * 0.1));
     if (rng() < 0.7) g.add(atr(mesh(box(0.2, 0.3, 0.01), phong({ color: 0x6a1008, shininess: 80 })), x + (rng() - 0.5) * 0.1, 1.1, 0.095)); // stained
     for (const bx of [-0.06, 0.06]) g.add(atr(mesh(box(0.1, 0.3, 0.2), f.rubber), x + bx, 0.15, 0.2));

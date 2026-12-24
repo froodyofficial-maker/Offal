@@ -1,4 +1,5 @@
 // Procedural props: carcasses, corpses, body parts, butcher tables, lockers, lamps and the freight lift.
+import { machine, hasMachine } from './machines.js';
 import * as THREE from 'three';
 import { heart, liver, lung, stomach, guts } from './cutkit.js';
 import { remasterBag } from './bagr.js';
@@ -720,10 +721,10 @@ export function layOn(obj, x0, x1, z0, z1, top, margin = 0.04) {
 
 export function gurney(mats, rng) {
   const g = new THREE.Group();
-  const frame = mesh(box(1.9, 0.04, 0.65), mats.steel);
+  if (hasMachine('gurney')) g.add(machine(mats, 'gurney')); else { const frame = mesh(box(1.9, 0.04, 0.65), mats.steel);
   frame.position.y = 0.75;
-  g.add(frame);
-  for (const x of [-0.85, 0.85]) for (const z of [-0.28, 0.28]) {
+  g.add(frame); }
+  if (!hasMachine('gurney')) for (const x of [-0.85, 0.85]) for (const z of [-0.28, 0.28]) {
     const l = mesh(cyl(0.02, 0.02, 0.75, 5), mats.darkMetal);
     l.position.set(x, 0.375, z);
     g.add(l);
@@ -1187,9 +1188,12 @@ export function trayBody(mats, rng) {
 // labels: optional canvas texture for the plates. returns { group, drawers: [{ grp, local: Vector3, open }] }
 export function drawerBank(mats, rng, labelTex, bodies = 0.6) {
   const group = new THREE.Group();
+  const real = hasMachine('fridge_door');
+  if (real) group.add(machine(mats, 'fridge_frame')); else {
   const frame = mesh(box(2, 2.3, 0.26), mats.steel);
   frame.position.set(0, 1.15, 0.13);
   group.add(frame);
+  }
   if (labelTex) {
     const plate = new THREE.Mesh(geo('dbplate', () => new THREE.PlaneGeometry(2, 2.3)), new THREE.MeshBasicMaterial({ map: labelTex, transparent: true }));
     plate.position.set(0, 1.15, 0.262);
@@ -1206,7 +1210,7 @@ export function drawerBank(mats, rng, labelTex, bodies = 0.6) {
     handle.position.set(0, -0.12, 0.31);
     const tray = mesh(box(0.5, 0.03, 1.8), mats.steel, false);
     tray.position.set(0, -0.2, -0.62);
-    grp.add(front, handle, tray);
+    if (real) { const d = machine(mats, 'fridge_door'); d.position.z = 0.27; grp.add(d, machine(mats, 'fridge_tray')); } else grp.add(front, handle, tray);
     if (rng() < bodies) { const b = trayBody(mats, rng); grp.add(b); layOn(b, -0.25, 0.25, -1.5, 0.22, -0.185, 0.02); }
     if (THREE.REMASTERED) THREE.ownRandom(() => bakeLocal(grp)); // the game only ever slides the drawer: weld what's in it
     group.add(grp);
@@ -1226,7 +1230,7 @@ export function autopsyTable(mats, rng) {
   lip2.position.z = -0.38;
   const ped = mesh(cyl(0.12, 0.2, 0.9, 8), mats.steel);
   ped.position.y = 0.45;
-  g.add(top, lip, lip2, ped);
+  if (hasMachine('autopsy')) g.add(machine(mats, 'autopsy')); else g.add(top, lip, lip2, ped);
   const body = trayBody(mats, rng);
   body.rotation.y = Math.PI / 2;
   g.add(body);

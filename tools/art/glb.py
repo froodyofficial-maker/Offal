@@ -28,7 +28,7 @@ def write(path, meshes, extras=None):
                 pad = (-len(blob)) % 4; blob += b'\0' * pad
                 bv.append({'buffer': 0, 'byteOffset': len(blob), 'byteLength': v.nbytes, 'byteStride': 4, 'target': 34962}); blob += np.ascontiguousarray(v).tobytes()
                 ac.append({'bufferView': len(bv) - 1, 'componentType': 5120, 'normalized': True, 'count': len(v), 'type': 'VEC3'}); A[k] = len(ac) - 1
-            else: A[k] = acc(v, 34962, norm=k.startswith('WEIGHTS') or k.startswith('COLOR'), mm=k == 'POSITION')
+            else: A[k] = acc(v, 34962, norm=(k.startswith('WEIGHTS') or k.startswith('COLOR')) and v.dtype != np.float32, mm=k == 'POSITION')
         idx = np.asarray(m['index']).ravel(); idx = idx.astype(np.uint16 if idx.max() < 65535 else np.uint32)
         ms.append({'name': n, 'primitives': [{'attributes': A, 'indices': acc(idx, 34963)}]}); nodes.append({'mesh': len(ms) - 1, 'name': n})
     j = {'asset': {'version': '2.0', 'generator': 'offal tools/art'}, 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes))), 'extras': extras or {}}], 'nodes': nodes, 'meshes': ms, 'accessors': ac, 'bufferViews': bv, 'buffers': [{'byteLength': len(blob)}]}

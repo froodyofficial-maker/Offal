@@ -12,7 +12,7 @@ await p.evaluate(async ({ code, W, H, d, y, az, amb }) => {
   const row = (...l) => { const g = new THREE.Group(); l.forEach((x, i) => { const h = new THREE.Group(); h.add(x); h.position.x = (i - (l.length - 1) / 2) * 1.3; g.add(h); }); return g; }, frozen = (b) => { B.freeze(b); return b.root; };
   let obj = await new Function('THREE', 'P', 'P2', 'P3', 'B', 'F', 'K', 'S', 'o', 'mats', 'rng', 'row', 'frozen', 'return (async () => (' + code + '))()')(THREE, P, P2, P3, B, F, K, S, o, mats, rng, row, frozen);
   if (Array.isArray(obj)) obj = row(...obj);
-  await S.surfReady();
+  (await I('detail')).upgradeTree(obj); await S.surfReady();
   const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.domElement.style.cssText = 'position:fixed;left:0;top:0;z-index:99999'; document.body.appendChild(r.domElement);
   const s = new THREE.Scene(); s.background = new THREE.Color(0x303030); s.add(new THREE.HemisphereLight(0xffffff, 0x554433, amb)); const l = new THREE.SpotLight(0xffffff, 60, 0, 0.7, 0.5, 1.6); l.position.set(2, 3.2, 3.4); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -0.0004; s.add(l, l.target); const k = new THREE.PointLight(0xbfd0ff, 14); k.position.set(-2.5, 2, -2.5); s.add(k); s.add(obj);
   const c = new THREE.PerspectiveCamera(38, W / H, 0.02, 60); const t = az * Math.PI / 180; c.position.set(Math.sin(t) * d, y + d * 0.18, Math.cos(t) * d); c.lookAt(0, y, 0); l.target.position.set(0, y, 0);

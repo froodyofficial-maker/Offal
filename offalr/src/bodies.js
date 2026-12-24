@@ -10,8 +10,8 @@ import { patchFlesh } from './flesh.js';
 
 const url = (f) => (globalThis.OFFAL_ASSETS && globalThis.OFFAL_ASSETS[f]) || 'assets/' + f;
 export const ART = { geo: {}, tex: {}, info: {} };
-const FILES = ['foreman', 'man', 'gore', 'carcass', 'mother'];
-export const TEXTURES = ['foreman_c', 'foreman_n', 'foreman_o', 'foremant_c', 'foremant_n', 'foremant_o', 'man_c', 'man_n', 'man_o', 'manc_c', 'manc_n', 'manc_o', 'manw_c', 'manw_o', 'manb_c', 'manb_n', 'manb_o', 'gore_c', 'gore_n', 'gore_o', 'carcass_c', 'carcass_n', 'carcass_o', ...['', 'd', 's', 'h'].flatMap((k) => ['c', 'n', 'o'].map((q) => `mother${k}_${q}`))];
+const FILES = ['foreman', 'man', 'gore', 'carcass', 'mother', 'shift'];
+export const TEXTURES = ['foreman_c', 'foreman_n', 'foreman_o', 'foremant_c', 'foremant_n', 'foremant_o', 'man_c', 'man_n', 'man_o', 'manc_c', 'manc_n', 'manc_o', 'manw_c', 'manw_o', 'manb_c', 'manb_n', 'manb_o', 'gore_c', 'gore_n', 'gore_o', 'carcass_c', 'carcass_n', 'carcass_o', 'shift_c', 'shift_n', 'shift_o', ...['', 'd', 's', 'h'].flatMap((k) => ['c', 'n', 'o'].map((q) => `mother${k}_${q}`))];
 export const hasArt = (n) => !!ART.geo[n];
 export const LOWER = new WeakMap(); // a shape -> the light copy of it drawn from across a room (vis.js)
 
@@ -131,7 +131,8 @@ export function man(mats, { skin = 'dead', cloth = 'work' } = {}) {
   const legs = [-1, 1].map((s) => { const hip = G0(root, s * 0.09, -0.04, 0), knee = G0(hip, 0, -0.42, 0), boot = G0(knee, 0, 0, 0); hip.userData = { knee, boot }; if (cloth) { const b = new THREE.Mesh(ART.geo['man.boot'], M.boot); b.castShadow = b.receiveShadow = true; b.scale.x = s; boot.add(b); } else boot.visible = false; return hip; });
   const at = { root, torso, neck, head, jaw, shR: arms[0], elR: arms[0].userData.el, handR: arms[0].userData.hand, shL: arms[1], elL: arms[1].userData.el, handL: arms[1].userData.hand, hipR: legs[0], kneeR: legs[0].userData.knee, hipL: legs[1], kneeL: legs[1].userData.knee };
   const joints = I.joints.map((n) => at[n]), sk = new Bones(joints, I.inv), out = { root, torso, neck, head, jaw, arms, legs };
-  out.body = skinOn(ART.geo[cloth ? 'man.seen' : 'man.skin'], M[skin], sk, null, MAN_SPHERE); root.add(out.body); out.skinName = skin; out.clothName = cloth;
+  if (skin === 'shift') { M.shift ||= artMaterial('shift', { flesh: 0.2, env: 1.2 }); M.shiftOpen ||= artMaterial('shift', { flesh: 0.2, alpha: 1, env: 1.2 }); out.body = skinOn(ART.geo['shift.seen'], M.shift, new Bones(joints, ART.info.shift.inv), null, MAN_SPHERE); } // (the dead who still work: workers.js)
+  else out.body = skinOn(ART.geo[cloth ? 'man.seen' : 'man.skin'], M[skin], sk, null, MAN_SPHERE); root.add(out.body); out.skinName = skin; out.clothName = cloth;
   if (cloth) { out.suit = skinOn(ART.geo['man.cloth'], M[cloth], sk, null, MAN_SPHERE); root.add(out.suit); }
   // the parts the old body had by name, for whatever looks for them (BodyFire sets the pelvis alight): there, never drawn
   const ghost = (g, y) => { const m = new THREE.Mesh(g, (mats.ghost ||= Object.assign(new THREE.MeshBasicMaterial(), { visible: false }))); m.position.y = y; m.castShadow = false; root.add(m); return m; };
@@ -142,7 +143,7 @@ export function man(mats, { skin = 'dead', cloth = 'work' } = {}) {
 // torn open: the hole is cut out of the skin and the coveralls by their own maps, the cavity set in behind it
 export function openMan(b, mats) {
   const M = manMats(mats); if (!b.body || b.opened) return; b.opened = true;
-  b.body.material = M[b.skinName + 'Open']; b.body.geometry = ART.geo[b.suit && hasArt('man.open') ? 'man.open' : 'man.skin'];
+  b.body.material = M[b.skinName + 'Open']; b.body.geometry = ART.geo[b.skinName === 'shift' ? 'shift.open' : b.suit && hasArt('man.open') ? 'man.open' : 'man.skin'];
   if (b.suit) b.suit.material = M[b.clothName === 'work2' ? 'torn2' : 'torn'];
 }
 // the head (and jaw) as rigid pieces of their own on the head's joints, taken off the skin: for a film that saws it

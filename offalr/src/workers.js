@@ -15,7 +15,7 @@ export const shiftSize = (D) => (D.intro || !THREE.REMASTERED || !hasArt('man.sk
 class Worker {
   constructor(w, mats, pos, i, hot) {
     Object.assign(this, { w, i, hot, pos: pos.clone(), yaw: Math.random() * 6, state: 'work', t: Math.random() * 5, for: 4 + Math.random() * 8, a: 0, speed: 0, gait: Math.random() * 6, path: null, pathT: 0, seed: Math.random() * 100, down: 0, say: 4 + Math.random() * 20, far: null, pace: 0.55 + Math.random() * 0.3, limp: 0.35 + Math.random() * 0.5, lean: (Math.random() - 0.5) * 0.3 });
-    const b = (this.b = man(mats, { skin: Math.random() < 0.6 ? 'grey' : 'dead', cloth: Math.random() < 0.6 ? 'work' : 'work2' })), less = THREE.gore && THREE.gore.less; this.obj = new THREE.Group(); this.obj.add(b.root); this.body = b;
+    const b = (this.b = man(mats, { skin: hasArt('shift.seen') ? 'shift' : 'grey', cloth: Math.random() < 0.6 ? 'work' : 'work2' })), less = THREE.gore && THREE.gore.less; this.obj = new THREE.Group(); this.obj.add(b.root); this.body = b;
     if (!less && Math.random() < 0.4) openMan(b, mats);
     if (!less && Math.random() < 0.35) { const s = (Math.random() * 2) | 0, el = b.arms[s].userData.el, k = goreAt(mats, 'stump1', 0.052); el.scale.setScalar(0.001); this.lost = s; if (k) { k.position.set(0, -0.27, 0); k.rotation.x = Math.PI; b.arms[s].add(k); } } // an arm the line had
     this.skins = [b.body, b.suit].filter(Boolean).map((m) => { const n = Object.keys(ART.geo).find((q) => ART.geo[q] === m.geometry); return { m, hi: m.geometry, lo: ART.geo[n + '_lo'] || m.geometry }; });

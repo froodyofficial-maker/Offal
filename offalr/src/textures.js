@@ -1,6 +1,7 @@
 // Every texture in the game is painted here on 2D canvases at startup: tiles, concrete, meat, skin,
 // rust, and a lot of blood. The blood painters are also used by the HUD to splatter the screen.
 import * as THREE from 'three';
+import { finish } from './hard.js';
 import { makeRng } from './rng.js';
 import { paintPhoto, photo } from './assets.js';
 import { surface, surfSet, bloodFilm } from './surf.js';
@@ -1545,6 +1546,7 @@ function makeMaterials0() {
     eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2a10).multiplyScalar(TEX.pbr ? 7 : 1), fog: false }), // remastered: his eyes bloom
     black: new THREE.MeshBasicMaterial({ color: 0x000000 }),
     tooth: lamb({ color: 0x9c8a62 }),
+    ...(real ? { steel: finish('steel', 0x8c908f, { gore: 0.03 }), darkMetal: finish('iron', 0x2e2c2a), chain: finish('iron', 0x3a3632, { rust: 0.7 }), brass: finish('brass', 0x9a7634), rust: [0x3a4838, 0x38404a, 0x4a4234].map((c) => finish('paint', c, { wear: 1.25, dirt: 1, gore: 0.03 })), lockerPaint: [0x37463a, 0x36404c, 0x4a4436].map((c) => finish('paint', c, { wear: 0.95, gore: 0.05 })) } : {}), // (hard.js)
     ...(TEX.pbr ? goreMaterials(phong, tx) : {}),
     ...(real ? { pool: [0, 1, 2].map((i) => bloodFilm('pool' + i, true)), splat: [0, 1, 2, 3].map((i) => bloodFilm('splat' + i, true)), drag: bloodFilm('drag0', true), drag2: bloodFilm('drag1', true), wallBlood: [0, 1, 2, 3, 4, 5].map((i) => bloodFilm('wall' + i)) } : {
     pool: [decalMat('pool', 1), decalMat('pool', 2), decalMat('pool', 3)].map(wetFloor),

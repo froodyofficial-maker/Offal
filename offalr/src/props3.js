@@ -3,6 +3,8 @@
 // of the night shift slept because they weren't allowed up, and the shrine they made for the ones who went missing.
 // (Phong everywhere: the remaster turns it into its own materials; Classic keeps it as it is.)
 import * as THREE from 'three';
+import { hard } from './hard.js';
+import { machine, hasMachine } from './machines.js';
 import { model } from './assets.js';
 import { canvas } from './textures.js';
 
@@ -16,9 +18,9 @@ const cyl = (r0, r1, h, n = 12) => new THREE.CylinderGeometry(r0, r1, h, n);
 function M(mats) {
   if (mats.p3) return mats.p3;
   mats.p3 = {
-    soot: phong({ color: 0x1a1612, shininess: 12, specular: 0x111111 }),
-    iron: phong({ color: 0x2a2826, shininess: 50, specular: 0x333333 }),
-    steel: phong({ color: 0x6a6e70, shininess: 90, specular: 0x666666 }),
+    soot: hard('iron', 0x1a1612, { rust: 0.5, rough: 0.8 }, () => phong({ color: 0x1a1612, shininess: 12, specular: 0x111111 })),
+    iron: hard('iron', 0x2a2826, { rust: 0.6 }, () => phong({ color: 0x2a2826, shininess: 50, specular: 0x333333 })),
+    steel: hard('galv', 0x6a6e70, { rust: 0.45 }, () => phong({ color: 0x6a6e70, shininess: 90, specular: 0x666666 })),
     smoked: phong({ color: 0x1e120a, shininess: 70, specular: 0x332211 }), // meat smoked black-red, a lacquer of fat on it
     sausage: phong({ color: 0x2e1a0e, shininess: 80, specular: 0x443322 }),
     fat: phong({ color: 0x9a8a60, shininess: 110, specular: 0x887755 }),
@@ -35,8 +37,8 @@ function M(mats) {
       for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(${90 + Math.random() * 40 | 0},50,20,${0.2 + Math.random() * 0.3})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 8 + Math.random() * 14, 6 + Math.random() * 18, 0, 0, 7); g.fill(); }
     }) }),
     blanket: phong({ color: 0x3a4038, shininess: 2 }),
-    wood: phong({ color: 0x4a3420, shininess: 10 }),
-    hat: phong({ color: 0xd8a820, shininess: 60, specular: 0x444422 }),
+    wood: hard('wood', 0x3e2c1a, {}, () => phong({ color: 0x4a3420, shininess: 10 })),
+    hat: hard('plastic', 0xa87e18, {}, () => phong({ color: 0xd8a820, shininess: 60, specular: 0x444422 })),
     wax: phong({ color: 0xe8e0c8, shininess: 30 }),
     flame: new THREE.MeshBasicMaterial({ color: 0xffc860 }),
     paper: phong({ color: 0xd8d0b8, shininess: 2, side: THREE.DoubleSide }),
@@ -48,8 +50,9 @@ function M(mats) {
 // gone black in the smoke. Origin at the floor, along X
 export function smokeRack(mats, rng) {
   const m = M(mats), g = new THREE.Group();
+  const real = hasMachine('smokerack'); if (real) g.add(machine(mats, 'smokerack')); else
   for (const x of [-0.95, 0.95]) for (const z of [-0.35, 0.35]) g.add(at(mk(box(0.05, 2.2, 0.05), m.iron), x, 1.1, z));
-  for (const z of [-0.3, 0, 0.3]) { const rail = mk(cyl(0.015, 0.015, 1.95, 6), m.iron); rail.rotation.z = Math.PI / 2; g.add(at(rail, 0, 2.05, z, 0, 0, Math.PI / 2)); }
+  if (!real) for (const z of [-0.3, 0, 0.3]) { const rail = mk(cyl(0.015, 0.015, 1.95, 6), m.iron); rail.rotation.z = Math.PI / 2; g.add(at(rail, 0, 2.05, z, 0, 0, Math.PI / 2)); }
   for (const z of [-0.3, 0, 0.3]) for (let x = -0.8; x <= 0.81; x += 0.2 + rng() * 0.12) {
     const hook = mk(cyl(0.004, 0.004, 0.12, 4), m.iron, false); g.add(at(hook, x, 1.98, z));
     if (rng() < 0.55) { // a joint: a fat, tapered lump, the string still round it
@@ -60,6 +63,7 @@ export function smokeRack(mats, rng) {
     }
   }
   // the drip tray underneath, set solid with fat
+  if (real) return g;
   g.add(at(mk(box(1.95, 0.05, 0.75), m.iron), 0, 0.06, 0));
   g.add(at(mk(box(1.85, 0.02, 0.65), m.fat, false), 0, 0.09, 0));
   return g;
@@ -94,16 +98,15 @@ export function firebox(mats) {
 export function renderVat(mats, rng) {
   const m = M(mats), g = new THREE.Group();
   const r = 0.75 + rng() * 0.15;
-  g.add(at(mk(cyl(r, r, 2.0, 20), m.steel), 0, 1.0, 0));
-  for (const y of [0.3, 1.0, 1.7]) g.add(at(mk(new THREE.TorusGeometry(r + 0.01, 0.025, 5, 24), m.iron, false), 0, y, 0, Math.PI / 2)); // bands
+  if (hasMachine('vat')) { const v = machine(mats, 'vat'); v.scale.set(r / 0.82, 1, r / 0.82); g.add(v); } else g.add(at(mk(cyl(r, r, 2.0, 20), m.steel), 0, 1.0, 0));
+  if (!hasMachine('vat')) for (const y of [0.3, 1.0, 1.7]) g.add(at(mk(new THREE.TorusGeometry(r + 0.01, 0.025, 5, 24), m.iron, false), 0, y, 0, Math.PI / 2)); // bands
   g.add(at(mk(new THREE.TorusGeometry(r, 0.05, 6, 24), m.fat, false), 0, 2.0, 0, Math.PI / 2)); // the crust round the lip
   g.add(at(mk(cyl(r - 0.04, r - 0.04, 0.02, 20), m.fat, false), 0, 1.92, 0)); // the surface, set
   for (let i = 0; i < 8; i++) { const a = rng() * 6.28, d = mk(cyl(0.03, 0.01, 0.2 + rng() * 0.5, 5), m.fat, false); g.add(at(d, Math.cos(a) * (r + 0.02), 1.85 - rng() * 0.3, Math.sin(a) * (r + 0.02))); } // runs down the side
   const lad = new THREE.Group(); // the ladder
   for (const s of [-0.18, 0.18]) lad.add(at(mk(box(0.03, 2.2, 0.03), m.iron), s, 1.1, 0));
   for (let y = 0.25; y < 2.1; y += 0.28) lad.add(at(mk(cyl(0.012, 0.012, 0.36, 5), m.iron, false), 0, y, 0, 0, 0, Math.PI / 2));
-  g.add(at(lad, 0, 0, r + 0.06));
-  const pipe = mk(cyl(0.08, 0.08, 1.6, 10), m.iron); g.add(at(pipe, -0.3, 2.6, 0, 0, 0, 0.5));
+  if (!hasMachine('vat')) { g.add(at(lad, 0, 0, r + 0.06)); const pipe = mk(cyl(0.08, 0.08, 1.6, 10), m.iron); g.add(at(pipe, -0.3, 2.6, 0, 0, 0, 0.5)); }
   g.add(at(mk(cyl(0.18, 0.18, 0.05, 12), m.fat, false), r + 0.4, 0.03, -0.2)); // a spill
   return g;
 }

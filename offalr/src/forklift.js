@@ -5,6 +5,7 @@
 // steer (the steering wheel), seat (where the driver sits).
 // Paint and stencils are drawn with their own seeded random, so building one never changes a floor's rolls.
 import * as THREE from 'three';
+import { hard } from './hard.js';
 import { mesh, box, cyl } from './props.js';
 import { canvas } from './textures.js';
 
@@ -63,15 +64,15 @@ function mats0(mats) {
     iron: phong({ map: iron, shininess: 14, specular: 0x1a1a1a }),
     stripe: phong({ map: stripe, shininess: 14 }),
     tyre: phong({ map: tread, shininess: 8, specular: 0x111111 }),
-    rubber: phong({ color: 0x101010, shininess: 8 }),
-    vinyl: phong({ color: 0x1a1816, shininess: 50, specular: 0x333333 }),
+    rubber: hard('rubber', 0x121212, {}, () => phong({ color: 0x101010, shininess: 8 })),
+    vinyl: hard('plastic', 0x1a1816, {}, () => phong({ color: 0x1a1816, shininess: 50, specular: 0x333333 })),
     tear: phong({ color: 0x6a5a3a, shininess: 2 }),
-    chrome: phong({ color: 0xb8bcc0, shininess: 150, specular: 0xbbbbbb }),
-    channel: phong({ color: 0x1c1c1b, shininess: 30, specular: 0x2a2a2a }),
-    fork: phong({ color: 0x2a2826, shininess: 40, specular: 0x444444 }),
+    chrome: hard('steel', 0xa8acb0, { rough: 0.18 }, () => phong({ color: 0xb8bcc0, shininess: 150, specular: 0xbbbbbb })),
+    channel: hard('iron', 0x1e1e1d, { gore: 0.06 }, () => phong({ color: 0x1c1c1b, shininess: 30, specular: 0x2a2a2a })),
+    fork: hard('iron', 0x34322f, { gore: 0.22 }, () => phong({ color: 0x2a2826, shininess: 40, specular: 0x444444 })),
     lens: phong({ color: 0x5a0a06, emissive: 0x220202, shininess: 120, specular: 0x886666 }),
     glass: phong({ color: 0x9a988c, emissive: 0x1a1a14, shininess: 140, specular: 0xaaaaaa }),
-    gas: phong({ color: 0xb0aca0, shininess: 40, specular: 0x333333 }),
+    gas: hard('paint', 0x908c80, {}, () => phong({ color: 0xb0aca0, shininess: 40, specular: 0x333333 })),
     gauge: phong({ color: 0xd8d2c0, emissive: 0x0c0c0a, shininess: 60 }),
     knobR: phong({ color: 0x7a1008, shininess: 70, specular: 0x442222 }),
     plateTop: phong({ map: plateTop, shininess: 20 }),

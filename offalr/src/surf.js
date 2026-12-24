@@ -15,7 +15,7 @@ export const small = (im) => (PHONE && im.width > 512 ? globalThis.createImageBi
 export function surfTex(name) {
   if (tex.has(name)) return tex.get(name);
   const t = new THREE.Texture(); tex.set(name, t);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.flipY = false; t.userData.floorOnly = false; if (name.endsWith('_c')) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.flipY = false; t.userData.floorOnly = false; if (name.endsWith('_c') || name === 'hard_rc') t.colorSpace = THREE.SRGBColorSpace;
   const job = globalThis.fetch(url(`surf/${name}.webp`)).then((r) => r.blob()).then((b) => globalThis.createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
     .then(small).then((im) => { t.image = im; t.needsUpdate = true; }, (e) => globalThis.console.warn('surf', name, e)).then(() => pending.delete(job));
   pending.add(job); return t;

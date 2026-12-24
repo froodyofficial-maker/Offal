@@ -35,7 +35,7 @@ const _v = new THREE.Vector3(), _nm = new THREE.Matrix3(), _m = new THREE.Matrix
 function merge(b, inv) {
   let nv = 0, ni = 0;
   for (const o of b.list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-  const first = b.list[0].geometry.attributes, out = {};
+  const first = { ...b.list[0].geometry.attributes }, out = {}; if (b.names.includes('color') && !first.color) first.color = { itemSize: 3, normalized: false };
   for (const n of b.names) out[n] = new Float32Array(nv * first[n].itemSize);
   const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let vo = 0, io = 0;
@@ -49,7 +49,7 @@ function merge(b, inv) {
     }
     for (const n of b.names) {
       if (n === 'position' || n === 'normal') continue;
-      const src = g.attributes[n], s = src.itemSize;
+      const src = g.attributes[n]; if (!src) continue; const s = src.itemSize;
       for (let i = 0; i < src.count; i++) for (let c = 0; c < s; c++) out[n][(vo + i) * s + c] = src.getComponent(i, c);
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) index[io++] = g.index.getX(i) + vo;
@@ -78,9 +78,9 @@ function bucketKey(o, extra) {
   // a single material draws the whole geometry whatever its groups say, so the remaster welds boxes and cylinders too
   if (!a.position || !a.normal || (g.groups.length > 1 && !THREE.REMASTERED) || Object.keys(g.morphAttributes).length) return null;
   if (Object.values(a).some((x) => x.isInterleavedBufferAttribute)) return null;
-  const names = Object.keys(a).sort();
+  const hard = !!o.material.userData.hard, names = Object.keys(a).filter((n) => n !== 'color' || hard || o.material.vertexColors); if (hard && !a.color) names.push('color'); names.sort();
   if (names.some((n) => !['position', 'normal', 'uv', 'color'].includes(n))) return null;
-  return { key: `${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${o.renderOrder}|${names.map((n) => n + a[n].itemSize).join(',')}|${extra}`, names };
+  return { key: `${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${o.renderOrder}|${names.map((n) => n + (a[n] ? a[n].itemSize : 3)).join(',')}|${extra}`, names };
 }
 function addTo(buckets, o, k) {
   let b = buckets.get(k.key);

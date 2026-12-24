@@ -3,6 +3,7 @@
 // and drops from the roof for everything that used to hang off a 3 m ceiling (lamps, rails, chains). All of it is
 // static (the baker welds it); the machines and lockers have colliders. Its own random stream.
 import * as THREE from 'three';
+import { hard } from './hard.js';
 import { TILE, WALL_H } from './config.js';
 import { makeRng } from './rng.js';
 import { model } from './assets.js';
@@ -583,21 +584,21 @@ function hallMats(mats) {
   const decal = (map) => new THREE.MeshPhongMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, shininess: 30 });
   MATS = {
     src: mats,
-    galv: new THREE.MeshPhongMaterial({ color: 0x5a6266, shininess: 70, specular: 0x6a7074 }),
-    grey: new THREE.MeshPhongMaterial({ color: 0x30363a, shininess: 45, specular: 0x45494c }),
-    paint: new THREE.MeshPhongMaterial({ color: 0x40484c, shininess: 35, specular: 0x3a3e40 }),
-    red: new THREE.MeshPhongMaterial({ color: 0x9a1812, shininess: 50, specular: 0x553330 }),
-    grey2: new THREE.MeshPhongMaterial({ color: 0x5a6064, shininess: 40, specular: 0x45494c }),
+    galv: hard('galv', 0x687074, {}, () => new THREE.MeshPhongMaterial({ color: 0x5a6266, shininess: 70, specular: 0x6a7074 })),
+    grey: hard('paint', 0x30363a, {}, () => new THREE.MeshPhongMaterial({ color: 0x30363a, shininess: 45, specular: 0x45494c })),
+    paint: hard('paint', 0x40484c, {}, () => new THREE.MeshPhongMaterial({ color: 0x40484c, shininess: 35, specular: 0x3a3e40 })),
+    red: hard('paint', 0x7c140f, { wear: 1.1 }, () => new THREE.MeshPhongMaterial({ color: 0x9a1812, shininess: 50, specular: 0x553330 })),
+    grey2: hard('paint', 0x5a6064, {}, () => new THREE.MeshPhongMaterial({ color: 0x5a6064, shininess: 40, specular: 0x45494c })),
     wood: new THREE.MeshPhongMaterial({ color: 0x6a5a44, shininess: 5 }),
     wrap: new THREE.MeshPhongMaterial({ color: 0xb4b0a8, shininess: 90, specular: 0x9a9a9a }), // (opaque: see-through film over every pallet cost too much)
     wrapMeat: new THREE.MeshPhongMaterial({ color: 0x8a2a24, shininess: 90, specular: 0x8a6a66 }),
     beacon: new THREE.MeshBasicMaterial({ color: 0xc81a10, transparent: true, opacity: 0.85 }),
-    trailer: new THREE.MeshPhongMaterial({ color: 0xc8c8c2, shininess: 40, specular: 0x666666 }),
+    trailer: hard('paint', 0xa4a49c, { wear: 0.9 }, () => new THREE.MeshPhongMaterial({ color: 0xc8c8c2, shininess: 40, specular: 0x666666 })),
     trailerDoor: new THREE.MeshPhongMaterial({ map: cv(256, 512, drawTrailerDoor), shininess: 30 }),
     reefFloor: new THREE.MeshPhongMaterial({ color: 0x4a2a24, shininess: 80, specular: 0x553333 }),
     jamb: new THREE.MeshPhongMaterial({ map: cv(32, 256, (g) => { for (let y = 0; y < 256; y += 32) { g.fillStyle = '#b01a14'; g.fillRect(0, y, 32, 16); g.fillStyle = '#e4e0d8'; g.fillRect(0, y + 16, 32, 16); } }), shininess: 30 }),
     blinds: new THREE.MeshBasicMaterial({ map: cv(512, 128, drawBlinds) }),
-    clockBody: new THREE.MeshPhongMaterial({ color: 0x8a8070, shininess: 30 }),
+    clockBody: hard('paint', 0x7a7262, {}, () => new THREE.MeshPhongMaterial({ color: 0x8a8070, shininess: 30 })),
     clockFace: new THREE.MeshBasicMaterial({ map: cv(64, 64, (g) => { g.fillStyle = '#e8e2d4'; g.beginPath(); g.arc(32, 32, 31, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 2; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.beginPath(); g.moveTo(32 + Math.sin(a) * 25, 32 - Math.cos(a) * 25); g.lineTo(32 + Math.sin(a) * 29, 32 - Math.cos(a) * 29); g.stroke(); } g.lineWidth = 3; g.beginPath(); g.moveTo(32, 32); g.lineTo(32 + 14, 32 + 6); g.moveTo(32, 32); g.lineTo(32 - 3, 32 - 22); g.stroke(); }) }),
     cardsIn: new THREE.MeshPhongMaterial({ map: cv(128, 256, (g) => drawCards(g, 0.95)) }),
     cardsOut: new THREE.MeshPhongMaterial({ map: cv(128, 256, (g) => drawCards(g, 0.12)) }),

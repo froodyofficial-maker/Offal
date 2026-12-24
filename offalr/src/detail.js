@@ -4,6 +4,7 @@
 // crate), round things get two to three times the segments. The shapes, sizes and positions stay exactly the same.
 // Hex nuts and other deliberately faceted parts (6 sides or fewer) are left faceted.
 import * as THREE from 'three';
+import { hardBox, hardCyl } from './hard.js';
 import { RoundedBoxGeometry } from '../../vendor/three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const done = new WeakMap(); // original geometry -> its finer replacement (or itself when it is left alone)
@@ -26,12 +27,14 @@ function finer(g) {
       const m = Math.min(p.width, p.height, p.depth);
       if (m < 0.03 && level < 2) return null; // slats, plates, tags: a bevel too small to see is just triangles
       const r = Math.min(level > 1 ? 0.025 : 0.018, m * 0.2);
+      if (p.widthSegments === 1 && p.heightSegments === 1 && p.depthSegments === 1 && THREE.REMASTERED) return hardBox(p.width, p.height, p.depth);
       return new RoundedBoxGeometry(p.width, p.height, p.depth, level > 1 ? 3 : 2, r);
     }
     case 'CylinderGeometry':
     case 'ConeGeometry': {
       if (p.radialSegments <= 6) return null;
       const r0 = g.type === 'ConeGeometry' ? 0 : p.radiusTop, r1 = g.type === 'ConeGeometry' ? p.radius : p.radiusBottom;
+      if (THREE.REMASTERED && !p.openEnded && p.heightSegments === 1 && !p.thetaStart && p.thetaLength > 6.28) return hardCyl(r0, r1, p.height, up(p.radialSegments, 32));
       return new THREE.CylinderGeometry(r0, r1, p.height, up(p.radialSegments, 40), p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength);
     }
     case 'SphereGeometry':
