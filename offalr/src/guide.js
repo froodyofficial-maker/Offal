@@ -11,6 +11,8 @@ const BRIEF = {
   near: 'That’s one of them. Look at the body and hold E to cut the tag out.\n\nIt takes a few seconds. It makes no sound he can hear, but keep an eye on the doors.',
   quiet: 'Keep moving. Crouch (C) to stay quiet. Running is the loudest thing you can do.\n\nHe sees the torch: switch it off (F) when he’s near. If you hear metal dragging on concrete, that’s him patrolling.',
   close: 'HE’S CLOSE.\n\nBreak his line of sight first, then get into a locker (E). When he comes near, hold SPACE to hold your breath. If he watches you climb in, it will not save you.',
+  dead: 'He collects bodies. What he’s hunting is what still moves.\n\nIf you’ve lost him, get down beside one of the dead (X). When he leans in, don’t move: not your feet, not the mouse. If the hook comes, hold SPACE so you don’t scream. If he sees you lie down, it won’t work.',
+  shift: 'The dead still work here. Leave them alone and they’ll leave you alone.\n\nThey don’t like the torch in their face, running, or watching you cut one of their own. If one stops and stares, back off. If one comes at you, press E over and over to get him off. The screaming brings the Foreman.',
   back: 'That’s every tag. Hold Q: the arrow points to whatever is still stopping the lift, or to the lift itself.\n\nWalk in, feed the panel (E), then pull the lever.',
   lever: 'Pull the lever and the gate comes down. It takes three seconds, and everything on this floor hears it.\n\nIf he gets in before it closes, he’s in the lift with you.',
   fuses: 'This floor has no power, and the lift won’t run without it.\n\nThe fuses were hidden in the body bags. Search the bags (hold E), then slot the fuses into the fuse box. Q shows the way.',
@@ -27,7 +29,7 @@ const BRIEF = {
   bottom: 'This is the bottom. The lift here goes UP, and nothing on this floor works.\n\nSeven jobs: power, the shutter, the counterweight, the line, the steam, the brake crank, the override. Each one needs the one before it. TAB lists them. Notes and writing on the walls can be read any time.',
 };
 
-const TEACH = new Set(['notice', 'start', 'adrenaline', 'near', 'quiet', 'close', 'back', 'lever']);
+const TEACH = new Set(['shift', 'dead', 'notice', 'start', 'adrenaline', 'near', 'quiet', 'close', 'back', 'lever']);
 
 // a puzzle's title cut down to its first clause and its count: 'LOAD THE SCALE — AT LEAST <b>32 KG</b>' -> 'LOAD THE SCALE <b>32 KG</b>'
 function short(t) {
@@ -173,6 +175,8 @@ export class Guide {
       if (B.corpses.some((c) => !c.harvested && Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z) < 5)) this.brief('near');
     }
     if (G.runTags >= 1 && !all) this.brief('quiet');
+    if (G.crew && G.crew.list.some((w) => w.obj.visible && w.pos.distanceTo(pl.pos) < 9)) this.brief('shift');
+    if (G.runTags >= 1 && G.dead && G.dead.near()) this.brief('dead');
     if (G.hunters.some((h) => h.state === 'chase' || (h.pos.distanceTo(pl.pos) < 13 && lineOfSight(L, h.pos.x, h.pos.z, pl.pos.x, pl.pos.z)))) this.brief('close');
     if (all && fed < need && need > 0) this.brief('back');
     if (fed >= need && !blocker && phase === 'open' && !G.D.finale) this.brief('lever');

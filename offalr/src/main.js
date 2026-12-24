@@ -1678,12 +1678,12 @@ function updateGame(dt, t) {
   G.lampKill -= dt;
   G.torchKill -= dt;
   G.slowT -= dt;
-  G.humKey = !!(G.D.mother && keys.has('KeyH') && !player.hidden);
+  G.humKey = !!(G.D.mother && (keys.has('KeyH') || keys.has('KeyV')) && !player.hidden); // (on a pad the same button does both: there's nothing to see through her eyes)
   if (torchHand && torchHand.root) torchHand.root.visible = !player.lying;
   if (!!player.lying !== !!G.lyingUI) { G.lyingUI = !!player.lying; UI.$('hud').classList.toggle('lying', G.lyingUI); }
   mic.update(dt); if (mic.on && !G.D.mother && mic.level > 0.3 && (G.micT = (G.micT || 0) - dt) < 0) { G.micT = 0.45; G.noise(player.pos, 3 + mic.level * 15, mic.level > 0.8, 'other'); }
   const working = !!(G.dead && G.dead.update(dt, tapped, keys)); if (G.state !== 'play') return;
-  G.eye = REMASTER ? shard.update(dt, keys.has('KeyV'), camera.aspect) : null;
+  G.eye = REMASTER ? shard.update(dt, keys.has('KeyV') && !G.D.mother, camera.aspect) : null;
   G.frozen = UI.keypad.isOpen || working || !!G.eye;
   const listen = keys.has('KeyQ') && !player.hidden && !G.frozen;
   if (listen !== !!G.listening) { G.listening = listen; audio.setListen(listen); }
@@ -1767,7 +1767,7 @@ function updateGame(dt, t) {
   gun.update(dt, player);
   UI.hud({
     floor: `${G.info.label} · ${G.info.name}`, battery: player.battery,
-    breath: player.breath, hidden: !!player.hidden, breathUrgent: player.breathUrgent, items: Object.assign(carried(), { sel: G.sel }),
+    breath: player.breath, hidden: !!player.hidden || !!(player.lying && G.dead.now && G.dead.now.boss), breathUrgent: player.breathUrgent, items: Object.assign(carried(), { sel: G.sel }),
   });
 }
 
@@ -2367,7 +2367,7 @@ if (TOUCH) {
   post.u.soft.value = 1;
   initTouch({
     look: (dx, dy) => { const k = (save.settings.tsens ?? 1) / (player.sens || 1); player.look(dx * k, dy * k); }, active: () => G.state === 'play', // touch has its own sensitivity
-    show: () => ({ fire: G.mode === 'hunt' || G.inv.built, breath: !!player.hidden }),
+    show: () => ({ fire: G.mode === 'hunt' || G.inv.built, breath: !!player.hidden || !!player.lying, dead: !!player.lying || !!(G.dead && G.dead.near()), eye: !!G.inv.shard && !player.hidden && !player.lying, hum: !!G.D.mother && !player.hidden }),
     // a box tapped: picks it; tapped again, what's in it goes down (a syringe goes in instead)
     tap: (id) => { const i = carried().findIndex((x) => x.id === id); if (id === 'syringe') tapKey('KeyR'); else if (i === G.sel) tapKey('KeyG'); else if (i >= 0) G.sel = i; },
     fire: () => {

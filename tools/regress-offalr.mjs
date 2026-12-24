@@ -9,6 +9,7 @@ const [part, parts] = ((process.argv.find((a) => a.startsWith('--part=')) || '--
 const res = [];
 const check = async (name, fn, arg) => {
   if (only && !name.includes(only)) return; if (nth++ % parts !== part - 1) return;
+  if (res.length && res.length % 5 === 0) { await p.reload(); await p.waitForFunction(() => window.__offal, null, { timeout: 90000 }); await p.click('#warn'); } // (a software renderer never gives its memory back)
   const n = errs.length;
   let r;
   try { r = await p.evaluate(fn, arg); } catch (e) { r = { ok: false, why: e.message.split('\n')[0] }; }

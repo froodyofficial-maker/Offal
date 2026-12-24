@@ -7,7 +7,7 @@ export const tapKey = (code) => { key(code, true); setTimeout(() => key(code, fa
 const BUTTONS = [
   // [label, key, hold (true) or tap]
   ['USE', 'KeyE', true], ['CROUCH', 'KeyC', false], ['LISTEN', 'KeyQ', true], ['TORCH', 'KeyF', false],
-  ['FIRE', 'fire', false], ['BREATH', 'Space', true],
+  ['FIRE', 'fire', false], ['BREATH', 'Space', true], ['PLAY DEAD', 'KeyX', false], ['LOOK', 'KeyV', true], ['HUM', 'KeyH', true],
 ];
 
 // show: which buttons belong on screen right now ({ fire, breath }); tap(id): a hotbar box was tapped
@@ -64,11 +64,11 @@ export function initTouch({ look, fire, active, show: showing, tap }) {
   // the hotbar: tap a box to use what's in it (a syringe goes in)
   document.getElementById('hotbar').addEventListener('touchstart', (e) => { const s = e.target.closest('.slot[data-id]'); if (s && active()) { e.preventDefault(); tap(s.dataset.id); } }, { passive: false });
   // only while you're playing; FIRE only with the gun in hand, BREATH only in a locker
-  const fireB = root.querySelector('[data-k=fire]'), breathB = root.querySelector('[data-k=Space]');
+  const fireB = root.querySelector('[data-k=fire]'), breathB = root.querySelector('[data-k=Space]'), deadB = root.querySelector('[data-k=KeyX]'), eyeB = root.querySelector('[data-k=KeyV]'), humB = root.querySelector('[data-k=KeyH]');
   const show = () => {
     const on = active();
     root.classList.toggle('on', on);
-    if (on) { const w = showing(); fireB.hidden = !w.fire; breathB.hidden = !w.breath; }
+    if (on) { const w = showing(); fireB.hidden = !w.fire; breathB.hidden = !w.breath; deadB.hidden = !w.dead; eyeB.hidden = !w.eye; humB.hidden = !w.hum; }
     requestAnimationFrame(show);
   };
   show();

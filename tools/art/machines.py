@@ -264,6 +264,9 @@ def rail(): # one metre of the overhead rail, its top at y 0
 def trolley(): # runs on it: two wheels and a hook. Hangs from y 0
     m = Model('trolley', False); m.gore = lambda V: np.clip(-V[:, 1] / .3, 0, 1) * .5; [m.cyl('ss', .034, .016, x, -.052, z, axis='z', n=22) for x in (-.05, .05) for z in (-.018, .018)]; [m.poly('iron', [(-.08, -.03), (.08, -.03), (.05, -.12), (.02, -.17), (-.02, -.17), (-.05, -.12)], .008, 0, 0, z, b=.002) for z in (-.036, .036)]; m.cyl('ss', .012, .09, 0, -.15, 0, axis='z', n=12); m.tube('ss', [(0, -.15, 0), (0, -.24, 0), (.005, -.30, 0), (.045, -.35, 0), (.05, -.41, 0), (0, -.445, 0), (-.05, -.42, 0), (-.058, -.37, 0)], .0085, n=10); return m
 @model
+def meathook(): # an S of 14 mm bar, both ends ground to a point. Hangs from y 0
+    m = Model('meathook', False); m.gore = lambda V: np.clip(-V[:, 1] / .2, 0, 1) * .75; P = [(.022, -.012, 0), (.012, .010, 0), (-.012, .012, 0), (-.022, -.010, 0), (-.012, -.05, 0), (.0, -.12, 0), (.012, -.17, 0), (.05, -.215, 0), (.052, -.27, 0), (.0, -.305, 0), (-.055, -.28, 0), (-.066, -.225, 0)]; m.tube('ss', P, .0068, n=10); m.lathe('ss', [(.0068, 0), (.0045, .02), (0, .042)], -.066, -.227, 0, n=10, rz=-6); return m
+@model
 def pipelen(): # 1.2 m of main along x at y 0, a flange in the middle, its bracket to the wall at z -.25
     m = Model('pipelen', False); m.cyl('pipe', .17, 1.2, 0, 0, 0, axis='x', n=30, b=0); [m.cyl('pipe', .235, .030, x, 0, 0, axis='x', n=34) for x in (-.017, .017)]; [m.bolts('iron', [(x, math.cos(a) * .205, math.sin(a) * .205) for a in np.arange(12) * math.pi / 6 + .2], axis='x', r=.012, h=.012) for x in (-.038, .038)]
     m.ring('iron', .182, .012, .40, 0, 0, axis='x', n=30, m=6); m.box('iron', .05, .05, .26, .40, -.20, -.12); m.box('iron', .09, .20, .014, .40, -.20, -.243, b=.003); m.tube('copper', [(-.6, .215, -.14), (.6, .215, -.14)], .012, smooth=0); m.tube('ss', [(-.6, -.26, -.20), (.6, -.26, -.20)], .016, smooth=0); return m

@@ -22,10 +22,10 @@ function M(mats) {
     soot: hard('iron', 0x1a1612, { rust: 0.5, rough: 0.8 }, () => phong({ color: 0x1a1612, shininess: 12, specular: 0x111111 })),
     iron: hard('iron', 0x2a2826, { rust: 0.6 }, () => phong({ color: 0x2a2826, shininess: 50, specular: 0x333333 })),
     steel: hard('galv', 0x6a6e70, { rust: 0.45 }, () => phong({ color: 0x6a6e70, shininess: 90, specular: 0x666666 })),
-    smoked: phong({ color: 0x1e120a, shininess: 70, specular: 0x332211 }), // meat smoked black-red, a lacquer of fat on it
-    sausage: phong({ color: 0x2e1a0e, shininess: 80, specular: 0x443322 }),
-    fat: phong({ color: 0x9a8a60, shininess: 110, specular: 0x887755 }),
-    ember: new THREE.MeshBasicMaterial({ color: 0xff5a10 }),
+    smoked: hard('rubber', 0x2c160b, { rough: 0.42, dirt: 1, wear: 0 }, () => phong({ color: 0x1e120a, shininess: 70, specular: 0x332211 })), // meat smoked black-red, a lacquer of fat on it
+    sausage: hard('rubber', 0x38190c, { rough: 0.36, dirt: 0.8, wear: 0 }, () => phong({ color: 0x2e1a0e, shininess: 80, specular: 0x443322 })), twine: phong({ color: 0x4a3a24, shininess: 2 }),
+    fat: hard('plastic', 0x6e5c38, { rough: 0.3, dirt: 1, wear: 0, gore: 0.12 }, () => phong({ color: 0x9a8a60, shininess: 110, specular: 0x887755 })),
+    ember: THREE.REMASTERED ? new THREE.MeshBasicMaterial({ map: tex(128, 128, (g) => { g.fillStyle = '#120602'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 70; i++) { const x = Math.random() * 128, y = Math.random() * 128, r = 3 + Math.random() * 16, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, Math.random() < 0.3 ? '#ffb040' : '#e8480c'); q.addColorStop(1, 'rgba(120,20,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } g.strokeStyle = '#0a0301'; for (let i = 0; i < 60; i++) { g.lineWidth = 1 + Math.random() * 5; g.beginPath(); g.moveTo(Math.random() * 128, Math.random() * 128); g.lineTo(Math.random() * 128, Math.random() * 128); g.stroke(); } }), color: new THREE.Color(1.7, 1.5, 1.4) }) : new THREE.MeshBasicMaterial({ color: 0xff5a10 }),
     ash: phong({ color: 0x4a4440, shininess: 2 }),
     brick: phong({ shininess: 6, map: tex(128, 128, (g, w, h) => {
       g.fillStyle = '#2a1a14'; g.fillRect(0, 0, w, h);
@@ -49,6 +49,10 @@ function M(mats) {
 
 // a smoking rack: a steel frame two metres long with three rails, hung with joints and strings of sausage, all of it
 // gone black in the smoke. Origin at the floor, along X
+let ham = null, twine = null;
+const hamGeo = () => { // a joint: heavy at the bottom, pinched at the shank, creased where the net held it
+  if (ham) return ham; const q = new THREE.SphereGeometry(1, 26, 20), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 - y * 0.24 + Math.sin(a * 3 + y * 4) * 0.05 + Math.sin(a * 7 - y * 9) * 0.02 - Math.abs(Math.sin(y * 7.3)) ** 14 * 0.05; p.setXYZ(i, x * k, y, z * k); } q.computeVertexNormals(); q.userData.shared = true; return (ham = q); };
+const twineGeo = () => { if (twine) return twine; twine = new THREE.TorusGeometry(1, 0.03, 4, 22); twine.rotateX(Math.PI / 2); twine.userData.shared = true; return twine; };
 export function smokeRack(mats, rng) {
   const m = M(mats), g = new THREE.Group();
   const real = hasMachine('smokerack'); if (real) g.add(machine(mats, 'smokerack')); else
@@ -57,7 +61,8 @@ export function smokeRack(mats, rng) {
   for (const z of [-0.3, 0, 0.3]) for (let x = -0.8; x <= 0.81; x += 0.2 + rng() * 0.12) {
     const hook = mk(cyl(0.004, 0.004, 0.12, 4), m.iron, false); g.add(at(hook, x, 1.98, z));
     if (rng() < 0.55) { // a joint: a fat, tapered lump, the string still round it
-      const j = mk(new THREE.SphereGeometry(0.09 + rng() * 0.05, 9, 7), m.smoked); j.scale.set(0.8, 1.6 + rng() * 0.6, 0.7); g.add(at(j, x, 1.72 - rng() * 0.12, z, 0, rng() * 3, (rng() - 0.5) * 0.15));
+      if (THREE.REMASTERED) { const r = 0.09 + rng() * 0.05, h = 1.6 + rng() * 0.6, y = 1.72 - rng() * 0.12, ry = rng() * 3, rz = (rng() - 0.5) * 0.15, hm = new THREE.Group(), b = mk(hamGeo(), m.smoked); b.scale.set(r * 0.95, r * h, r * 0.85); hm.add(b); for (const q of [-0.45, 0, 0.42]) { const t = mk(twineGeo(), m.twine, false), w = Math.sqrt(1 - (q * 0.85) ** 2) * (1 - q * 0.22); t.scale.set(r * 0.95 * w, r, r * 0.85 * w); t.position.y = q * r * h; hm.add(t); } g.add(at(hm, x, y, z, 0, ry, rz)); }
+      else { const j = mk(new THREE.SphereGeometry(0.09 + rng() * 0.05, 9, 7), m.smoked); j.scale.set(0.8, 1.6 + rng() * 0.6, 0.7); g.add(at(j, x, 1.72 - rng() * 0.12, z, 0, rng() * 3, (rng() - 0.5) * 0.15)); }
     } else { // a string of links
       let y = 1.9; const n = 4 + ((rng() * 4) | 0);
       for (let k = 0; k < n; k++) { const s = mk(new THREE.CapsuleGeometry(0.022, 0.09, 3, 6), m.sausage, false); g.add(at(s, x + (k % 2 ? 0.012 : -0.012), y - 0.06, z, 0, 0, (k % 2 ? 0.12 : -0.12))); y -= 0.13; }
@@ -103,7 +108,7 @@ export function renderVat(mats, rng) {
   if (!hasMachine('vat')) for (const y of [0.3, 1.0, 1.7]) g.add(at(mk(new THREE.TorusGeometry(r + 0.01, 0.025, 5, 24), m.iron, false), 0, y, 0, Math.PI / 2)); // bands
   g.add(at(mk(new THREE.TorusGeometry(r, 0.05, 6, 24), m.fat, false), 0, 2.0, 0, Math.PI / 2)); // the crust round the lip
   g.add(at(mk(cyl(r - 0.04, r - 0.04, 0.02, 20), m.fat, false), 0, 1.92, 0)); // the surface, set
-  for (let i = 0; i < 8; i++) { const a = rng() * 6.28, d = mk(cyl(0.03, 0.01, 0.2 + rng() * 0.5, 5), m.fat, false); g.add(at(d, Math.cos(a) * (r + 0.02), 1.85 - rng() * 0.3, Math.sin(a) * (r + 0.02))); } // runs down the side
+  for (let i = 0; i < 8; i++) { const a = rng() * 6.28, len = 0.2 + rng() * 0.5, d = THREE.REMASTERED ? new THREE.Group() : mk(cyl(0.03, 0.01, len, 5), m.fat, false); g.add(at(d, Math.cos(a) * (r + 0.02), 1.85 - rng() * 0.3, Math.sin(a) * (r + 0.02))); } // runs down the side
   const lad = new THREE.Group(); // the ladder
   for (const s of [-0.18, 0.18]) lad.add(at(mk(box(0.03, 2.2, 0.03), m.iron), s, 1.1, 0));
   for (let y = 0.25; y < 2.1; y += 0.28) lad.add(at(mk(cyl(0.012, 0.012, 0.36, 5), m.iron, false), 0, y, 0, 0, 0, Math.PI / 2));

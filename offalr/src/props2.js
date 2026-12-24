@@ -35,7 +35,7 @@ function M(mats) {
     rackOrange: hard('paint', 0x8a3c12, { wear: 1.15 }, () => phong({ color: 0xb0561a, shininess: 30, specular: 0x222222 })),
     rackBlue: hard('paint', 0x1a3054, { wear: 1.15 }, () => phong({ color: 0x1e3a6a, shininess: 30, specular: 0x222222 })),
     cardboard: phong({ color: 0x8a6a42, shininess: 4 }),
-    wrap: phong({ color: 0xd8dce0, transparent: true, opacity: 0.8, shininess: 110, specular: 0x999999 }),
+    wrap: phong({ color: 0xd8dce0, transparent: true, opacity: THREE.REMASTERED ? 0.3 : 0.8, shininess: 110, specular: 0x999999 }),
     ice: phong({ color: 0xd8eef8, transparent: true, opacity: 0.75, shininess: 140, specular: 0xffffff }),
     yellow: hard('paint', 0xa87c14, { wear: 1.2 }, () => phong({ color: 0xc89a1a, shininess: 40, specular: 0x333333 })),
     pipe: hard('iron', 0x3a3a32, { rust: 0.6 }, () => phong({ color: 0x3a3a30, shininess: 50, specular: 0x333333 })),
@@ -486,6 +486,19 @@ function softWater(m, tiles, TILE, L) {
 
 // ---------- the deep freeze ----------
 // a bay of pallet racking, len long (along X), with boxes and plastic-wrapped meat on its shelves
+// a primal cut, vacuum-packed: a heavy, slumped, flat-bottomed lump, the film sucked down on it and welded at both ends
+const packGeo = (k) => geo('pack' + k, () => {
+  const q = new THREE.SphereGeometry(1, 40, 22), p = q.attributes.position, n = (a, b, c) => Math.sin(a * 5.1 + k * 3) * Math.sin(b * 6.3 + k) * Math.sin(c * 4.7 + k * 2), e = (v, t) => Math.sign(v) * Math.abs(v) ** t;
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const l = n(x, y, z) * 0.13 + n(x * 2.3, y * 2, z * 2.6) * 0.05; const end = Math.max(0, Math.abs(x) - 0.88) / 0.12; x = e(x, 0.62) * (0.35 + l * 0.05); z = e(z, 0.7) * (0.25 + l * 0.12) * (1 + end * 0.12); y = e(y, 0.75) * (0.115 + l * 0.1) * (1 - end * 0.88); if (y < 0) y *= 1.05; p.setXYZ(i, x, Math.max(y, -0.118), z); }
+  q.computeVertexNormals(); return q;
+});
+function packedMeat() { // marbled red, purge pooled dark along the bottom, a white fat cap
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#3e0a0a'; g.fillRect(0, 0, 512, 512); const R = Math.random;
+  for (let i = 0; i < 900; i++) { const x = R() * 512, y = R() * 512, l = 20 + R() * 90, v = R(); g.strokeStyle = `rgba(${60 + v * 60 | 0},${8 + v * 14 | 0},${10 + v * 12 | 0},.5)`; g.lineWidth = 1 + R() * 4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l * 0.5, y + (R() - 0.5) * 30, x + l, y + (R() - 0.5) * 20); g.stroke(); }
+  for (let i = 0; i < 150; i++) { const x = R() * 512, y = R() * 512; g.strokeStyle = `rgba(178,150,128,${0.15 + R() * 0.4})`; g.lineWidth = 0.6 + R() * 2.4; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 20 * R(), y + 30 * (R() - 0.5), x + 50 * R(), y + 40 * (R() - 0.5), x + 70 * R(), y + 50 * (R() - 0.5)); g.stroke(); }
+  for (let i = 0; i < 9; i++) { const x = R() * 512, y = 60 + R() * 120, r = 30 + R() * 60, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(186,164,138,.85)'); q.addColorStop(0.7, 'rgba(170,140,118,.5)'); q.addColorStop(1, 'rgba(150,110,96,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, roughness: 0.3, envMapIntensity: 1.2 }); m.userData.shared = true; return m;
+}
 export function palletRack(mats, rng, len = 3.6) {
   const m = M(mats), g = g0();
   const D = 1.0, steel = !!model('worn_metal_rack'), levels = steel ? [0.54, 1.21, 1.91] : [0.15, 1.05, 1.95];
@@ -499,6 +512,7 @@ export function palletRack(mats, rng, len = 3.6) {
     const k = rng();
     if (k < 0.55) { const h = (0.3 + rng() * 0.4) * (steel ? 0.85 : 1), ry = (rng() - 0.5) * 0.15; const b = model('cardboard_box_01', { w: 0.8, h, d: 0.85 }) || mesh(box(0.8, h, 0.85), m.boxes); if (b.isMesh) b.position.y = h / 2; const o = g0(); o.add(b); g.add(at(o, x, y + 0.05, 0, ry)); }
     else { // a side of something, shrink-wrapped and frozen, red showing through the plastic
+      if (THREE.REMASTERED) { const q = (rng.n = (rng.n || 0) + 1) % 3, ry = q * 0.13 - 0.1; g.add(at(mesh(packGeo(q), (mats.packed ||= packedMeat())), x, y + 0.125, 0, ry)); const f = at(mesh(packGeo(q), (mats.packFilm ||= new THREE.MeshStandardMaterial({ color: 0xc8d0d2, roughness: 0.13, transparent: true, opacity: 0.2, envMapIntensity: 2, depthWrite: false })), false), x, y + 0.125, 0, ry); f.scale.set(1.02, 1.04, 1.02); g.add(f); continue; }
       const w = mesh(cap(0.22, 0.45), m.wrap); w.rotation.z = Math.PI / 2; g.add(at(w, x, y + 0.27, 0));
       const meat = mesh(cap(0.19, 0.4), mats.meat, false); meat.rotation.z = Math.PI / 2; g.add(at(meat, x, y + 0.27, 0));
     }

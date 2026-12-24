@@ -943,16 +943,17 @@ export function ceilingRail(mats, len) {
 export function hangingChain(mats, rng) {
   const g = new THREE.Group();
   const len = 0.8 + rng() * 1.2;
-  for (let y = 0; y < len; y += 0.07) {
-    const link = mesh(geo('link', () => new THREE.TorusGeometry(0.03, 0.008, 4, 8)), mats.chain, false);
+  const fine = THREE.REMASTERED && hasMachine('trolley'), pitch = fine ? 0.052 : 0.07; let odd = 0;
+  for (let y = 0; y < len; y += pitch) { // (the remaster's: welded steel links, each turned a quarter from the last)
+    const link = mesh(fine ? geo('link2', () => { const c = []; for (let i = 0; i <= 20; i++) { const a = (i / 20) * Math.PI * 2; c.push(new THREE.Vector3(Math.cos(a) * 0.015, Math.sin(a) * 0.015 + Math.sign(Math.sin(a)) * 0.0155 * Math.min(1, Math.abs(Math.sin(a)) * 4), 0)); } c.pop(); return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c, true), 22, 0.0052, 6, true); }) : geo('link', () => new THREE.TorusGeometry(0.03, 0.008, 4, 8)), mats.chain, false);
     link.position.y = -y;
-    link.rotation.y = (y * 14.3) % 2 < 1 ? 0 : Math.PI / 2;
+    link.rotation.y = fine ? (odd++ % 2) * (Math.PI / 2) + (THREE.ownRandom(() => Math.random()) - 0.5) * 0.25 : (y * 14.3) % 2 < 1 ? 0 : Math.PI / 2;
     g.add(link);
   }
   const hook = mesh(geo('hook', () => new THREE.TorusGeometry(0.09, 0.014, 5, 12, Math.PI * 1.4)), mats.darkMetal, false);
   hook.position.y = -len - 0.08;
   hook.rotation.z = Math.PI * 0.8;
-  g.add(hook);
+  if (fine) { const h = machine(mats, 'meathook'); h.position.y = -len; g.add(h); } else g.add(hook);
   if (rng() < 0.5) { // something is still on the hook
     const m = meatChunk(mats, rng);
     m.position.y = -len - 0.2;
